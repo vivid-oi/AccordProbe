@@ -21,6 +21,7 @@ async fn main {
   let mut setups = 0
   let mut cleanups = 0
   let mut requests = 0
+  let mut creations = 0
   let search_targets : Array[String] = []
   @async.with_task_group(async fn(group) {
     let task = group.spawn(async fn() {
@@ -67,6 +68,30 @@ async fn main {
               "{\"id\":\"7\",\"state\":\"paid\",\"tags\":[\"online\"]}"
             } else {
               "{\"id\":9,\"state\":\"paid\",\"tags\":[\"online\"]}"
+            }
+          } else if request.path == "/orders?mode=preview" &&
+            request.meth == Post {
+            creations += 1
+            let media_type = request.headers.get(
+              @wire.CaseInsensitiveString("content-type"),
+            )
+            let payload = body.read_all().json()
+            let valid : Json = {
+              "sku": "tea-🍵",
+              "quantity": 2,
+              "notes": ["no sugar", null],
+            }
+            if ready &&
+              media_type == Some("application/json") &&
+              payload == valid {
+              code = 201
+              text = if broken {
+                "{\"created\":false}"
+              } else {
+                "{\"created\":true}"
+              }
+            } else {
+              code = 422
             }
           } else if request.path == "/ready" && request.meth == Get {
             connection.send_response(
@@ -245,9 +270,34 @@ async fn main {
         assert_true(diffs.is_empty())
       }
     }
+    for changed in [false, true] {
+      broken = changed
+      let creation = @shell.Cmd(moon, [
+        "run",
+        "--target",
+        target,
+        "cmd/probe",
+        "--",
+        "examples/create-order.pact.json",
+        origin,
+        origin + "/state",
+      ]).output()
+      assert_eq(creation.exit_code(), if changed { 1 } else { 0 })
+      guard @json.parse(creation.stdout())
+        is [{ "errors": [], "mismatches": Array(diffs), .. }] else {
+        fail("order creation report: " + creation.stdout() + creation.stderr())
+      }
+      if changed {
+        assert_true(diffs is [{ "path": String("/body/created"), .. }])
+      } else {
+        assert_true(diffs.is_empty())
+      }
+      assert_true(!ready)
+    }
+    assert_eq(creations, 2)
     assert_eq(setups, cleanups)
     println(
-      "HTTP/CLI integration passed: response/state failures, invalid input, Unicode and repeated query parameters; all state attempts cleaned",
+      "HTTP/CLI integration passed: status-only responses, POST JSON, query encoding and state cleanup",
     )
   })
 }

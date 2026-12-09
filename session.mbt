@@ -1,7 +1,10 @@
 ///|
 pub(all) enum Action {
   Setup(String, Json)
+  // GET with the encoded origin-relative target.
   Send(String)
+  // POST with the encoded target and UTF-8 JSON document.
+  PostJson(String, String)
   Cleanup(String, Json)
   Done
 }
@@ -82,7 +85,13 @@ pub fn Session::action(self : Session) -> Action {
       let (name, params) = state_info(self.states()[self.attempted])
       Setup(name, params)
     }
-    1 => Send(self.contract.targets[self.index])
+    1 => {
+      let request = self.contract.requests[self.index]
+      match request.post_body {
+        Some(body) => PostJson(request.target, body)
+        None => Send(request.target)
+      }
+    }
     2 => {
       let (name, params) = state_info(self.states()[self.remaining - 1])
       Cleanup(name, params)

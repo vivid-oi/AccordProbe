@@ -7,7 +7,7 @@ pub suberror ContractError {
 pub struct Contract {
   priv source : Json
   priv matchers : Array[Map[String, Bool]]
-  priv targets : Array[String]
+  priv requests : Array[RequestExample]
 }
 
 ///|
@@ -113,7 +113,7 @@ fn rules(response : Map[String, Json]) -> Map[String, Json] raise ContractError 
 }
 
 ///|
-/// Compile an explicit Pact V3 GET/JSON profile. Unknown semantic fields and
+/// Compile an explicit Pact V3 HTTP/JSON profile. Unknown semantic fields and
 /// unsupported rules reject the whole contract before any execution.
 pub fn compile(source : String) -> Contract raise ContractError {
   let value = parse_json(source)
@@ -139,7 +139,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
   }
   let seen : Map[String, Bool] = Map([])
   let compiled : Array[Map[String, Bool]] = []
-  let targets : Array[String] = []
+  let requests : Array[RequestExample] = []
   for item in items {
     let i = object(
       item,
@@ -151,15 +151,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
       raise Invalid("empty/duplicate interaction description")
     }
     seen[name] = true
-    let request = object(
-      req(i, "request"),
-      ["method", "path", "query"],
-      "request",
-    )
-    if req(request, "method") != Json("GET") {
-      raise Invalid("only GET supported")
-    }
-    targets.push(compile_target(request))
+    requests.push(compile_request(req(i, "request")))
     let response = object(
       req(i, "response"),
       ["status", "body", "headers", "matchingRules"],
@@ -216,7 +208,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
       }
     }
   }
-  { source: value, matchers: compiled, targets, }
+  { source: value, matchers: compiled, requests, }
 }
 
 ///|

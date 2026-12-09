@@ -29,8 +29,9 @@ contract, not a production capture. Tests can call the library around real
 handler results without starting an HTTP server.
 
 `Session::new(contract)` offers an I/O-independent sequential lifecycle: inspect
-`action()`, perform `Setup`, `Send` or `Cleanup`, then `accept(Ack | Response |
-Failed)`. Setup follows declaration order; cleanup reverses it, including a failed
+`action()`, perform `Setup`, `Send`, `PostJson` or `Cleanup`, then call
+`accept(Ack | Response | Failed)`. Setup follows declaration order. Cleanup
+reverses it, including a failed
 setup that may have partially changed data. Invalid event kinds do not advance
 the session. Response/transport errors still lead to cleanup. Cleanup failure
 attempts the remaining cleanup and skips later interactions to avoid dirty state.
@@ -56,11 +57,21 @@ any non-2xx response fails the hook. Contracts with states require an explicit
 hook URL before any network request. Stateless contracts need only the origin.
 Hooks execute against disposable test data controlled by the provider owner.
 
+The create-order example sends a POST with a structured JSON body to a test
+provider. `PostJson(target, payload)` supplies the encoded target and serialized
+body. Custom session adapters should handle this action by sending UTF-8
+`application/json`. `Send(target)` is still the GET action.
+
+```sh
+moon run --target wasm cmd/probe -- examples/create-order.pact.json http://127.0.0.1:8080 http://127.0.0.1:8080/state
+```
+
 `examples/live` starts a loopback server on an OS-assigned port and runs the real
 CLI as a child process against `examples/order.pact.json`. It checks passing and
 broken responses, malformed/oversized/invalid UTF-8 bodies, setup/cleanup failure,
 invalid files, state cleanup, and an actual search request with Unicode/repeated
-query parameters from `examples/search.pact.json`. No external service/account is required. See
+query parameters from `examples/search.pact.json`. It also verifies a status-only
+204 and a POST request with provider state setup and cleanup. See
 [usage scenarios](docs/usage.md) for downstream integration.
 
 HTTP(S) origins have no path prefix, credentials, query or fragment; state URLs
@@ -73,7 +84,11 @@ Process termination/cancellation cannot guarantee external-state cleanup.
 
 ## Implemented profile
 
-- Specification version exactly 3.0.0; 1..256 uniquely described GET interactions.
+- Specification version exactly 3.0.0, with 1..256 uniquely described GET or POST interactions.
+- POST requires a JSON object or array. The verifier sends it with
+  `Content-Type: application/json`. The Pact may omit that header or specify it as
+  a string or a single-element string array. Other request headers, scalar POST
+  bodies and GET bodies are outside the profile.
 - Origin-relative paths without query, fragment, backslash, spaces or controls.
 - Optional V3 `request.query` objects map names to nonempty arrays of strings.
   UTF-8 query names/values are percent-encoded once (`%20` for spaces, `%2B` for
@@ -106,7 +121,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
 
-No regex, decimal matching, generators, request headers/body, Broker,
+No regex, decimal matching, generators, request matching rules, Broker,
 messages, plugins, XML or multipart support. Unsupported input raises
 `ContractError`; it is never treated as a passing check. Invalid actual JSON
 also raises instead of yielding an empty mismatch report. Source plans are

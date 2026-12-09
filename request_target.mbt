@@ -90,7 +90,7 @@ fn compile_target(request : Map[String, Json]) -> String raise ContractError {
 }
 
 ///|
-/// The exact origin-relative target used by Send, including encoded query pairs.
+/// The exact origin-relative target used by Send and PostJson, including query pairs.
 /// Query names sort lexically; repeated values keep their declared order.
 ///
 /// ```mbt check
@@ -107,8 +107,8 @@ pub fn Contract::request_target(
   self : Contract,
   index : Int32,
 ) -> String raise ContractError {
-  guard self.targets.get(index) is Some(target) else {
+  guard self.requests.get(index) is Some(request) else {
     raise Invalid("interaction index out of range")
   }
-  target
+  request.target
 }

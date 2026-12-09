@@ -119,6 +119,10 @@ pub async fn verify(
           let (code, content_type, body) = exchange(origin, path, None)
           @accordprobe.Response(code, content_type, body)
         }
+        PostJson(path, payload) => {
+          let (code, content_type, body) = exchange(origin, path, Some(payload))
+          @accordprobe.Response(code, content_type, body)
+        }
         Setup(name, params) | Cleanup(name, params) => {
           guard hook is Some((host, path)) else { fail("missing state hook") }
           let operation = if action is Setup(_, _) {

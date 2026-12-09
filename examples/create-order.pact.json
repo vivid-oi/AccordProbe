@@ -1,0 +1,17 @@
+{
+  "consumer": {"name": "orders-ui"},
+  "provider": {"name": "orders-api"},
+  "metadata": {"pactSpecification": {"version": "3.0.0"}},
+  "interactions": [{
+    "description": "create order in a disposable fixture",
+    "providerStates": [{"name": "order exists", "params": {"id": 7}}],
+    "request": {
+      "method": "POST",
+      "path": "/orders",
+      "query": {"mode": ["preview"]},
+      "headers": {"Content-Type": ["application/json"]},
+      "body": {"sku": "tea-🍵", "quantity": 2, "notes": ["no sugar", null]}
+    },
+    "response": {"status": 201, "body": {"created": true}}
+  }]
+}

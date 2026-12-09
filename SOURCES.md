@@ -29,3 +29,5 @@
   https://www.rfc-editor.org/rfc/rfc3986#section-2.1
   `examples/search.pact.json` is authored synthetic data, Apache-2.0.
 - `examples/no-content.pact.json` is authored synthetic data, Apache-2.0.
+- `examples/create-order.pact.json` is authored synthetic data, Apache-2.0.
+  Its POST method, body and header shape follow the [Pact V3 schema](https://github.com/pactflow/pact-schemas/blob/main/dist/pact-schema-v3.json).

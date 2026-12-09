@@ -20,6 +20,7 @@ pub suberror ContractError {
 pub(all) enum Action {
   Setup(String, @json.Json)
   Send(String)
+  PostJson(String, String)
   Cleanup(String, @json.Json)
   Done
 }

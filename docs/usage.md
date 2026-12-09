@@ -20,7 +20,8 @@ A downstream test loads and compiles its contract, obtains each owned
 its actual status, content type and serialized body to `match_response`.
 Assert the mismatch array is empty. Use `Session` instead when the test must
 coordinate multiple provider states: `Setup` calls local fixture code, `Send`
-invokes the handler, and `Cleanup` reverses fixture changes. Report exceptions
+invokes a GET handler, `PostJson` passes the target and body to a POST handler,
+and `Cleanup` reverses fixture changes. Report exceptions
 as `Failed(message)` so cleanup is attempted. No HTTP dependency is needed.
 
 ## Investigate a CI regression locally
@@ -61,9 +62,17 @@ An empty query object emits no question mark. Use `{"key":[""]}` for `key=`;
 
 ## Custom adapters
 
+Use `PostJson(target, payload)` for the static JSON body declared by the
+consumer. `examples/create-order.pact.json` exercises a create route with query
+parameters, a content-type header and a structured body. The loopback test
+asserts that the provider receives exactly one POST per run and that state is
+cleaned on both pass and response mismatch. Run write interactions against a
+test provider with disposable data and implement teardown for their effects.
+
 `Session` is sequential and mutable; drive one pending action at a time. Call
 `accept` exactly once per performed action. `Ack` is valid only for setup/cleanup;
-`Response(status, content_type, body)` only for send; `Failed` for either.
+`Response(status, content_type, body)` only for `Send` and `PostJson`.
+`Failed` reports an execution error for any pending action.
 An invalid event raises without changing the pending action. Cleanup completion
 is required before `report()` can succeed. Do not infer success from an empty
 partial report or an unexecuted compiled contract.
