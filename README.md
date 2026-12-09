@@ -40,6 +40,19 @@ Only `Done` permits a complete `report()`; `exit_code()` returns 0 for success,
 
 ## HTTP verification
 
+Use the offline inspection command to check a contract before starting the
+provider. It applies the same input limits and compiler as verification. The
+JSON summary identifies the two parties and lists each interaction's method,
+path, expected status, body assertion and state names. Request and response
+bodies, query values and state parameters are omitted. Scripts using the
+library can get the same JSON with `Contract::summary()`.
+
+```sh
+moon run --target wasm cmd/probe -- --inspect examples/create-order.pact.json
+```
+
+Inspection exits with 0 on success or 2 for invalid input.
+
 The `vivid-oi/accordprobe/http` package exposes async `verify(contract, origin,
 state_url?)` on Wasm and Native. The CLI reads a user-supplied Pact file and
 prints a JSON report to stdout; diagnostics go to stderr. Its process exit codes

@@ -8,12 +8,8 @@ extern "C" fn exit_process(code : Int32) -> Unit = "exit"
 fn exit_process(code : Int32) -> Unit = "moonbitlang/async" "runtime/exit"
 
 ///|
-async fn execute() -> Int32 {
-  let args = @env.args()
-  if args.length() < 3 || args.length() > 4 {
-    fail("usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL]")
-  }
-  let file = @fs.open(args[1][:], mode=ReadOnly)
+async fn read_contract(path : String) -> @accordprobe.Contract {
+  let file = @fs.open(path[:], mode=ReadOnly)
   defer file.close()
   let chunks = @buffer.Buffer()
   let mut size = 0
@@ -27,7 +23,26 @@ async fn execute() -> Int32 {
   let text = @utf8.decode(chunks.to_bytes()) catch {
     _ => fail("contract file is not valid UTF-8")
   }
-  let contract = @accordprobe.compile(text)
+  @accordprobe.compile(text)
+}
+
+///|
+async fn execute() -> Int32 {
+  let args = @env.args()
+  if args.get(1) == Some("--inspect") {
+    if args.length() != 3 {
+      fail("usage: probe --inspect PACT.json")
+    }
+    let contract = read_contract(args[2])
+    @stdio.stdout.write(contract.summary().stringify() + "\n")
+    return 0
+  }
+  if args.length() < 3 || args.length() > 4 {
+    fail(
+      "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] or probe --inspect PACT.json",
+    )
+  }
+  let contract = read_contract(args[1])
   let session = if args.length() == 4 {
     @runner.verify(contract, args[2], state_url=args[3])
   } else {

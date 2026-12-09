@@ -145,6 +145,26 @@ async fn main {
       )
     })
     defer task.cancel()
+    let inspected = @shell.Cmd(moon, [
+      "run", "--target", target, "cmd/probe", "--", "--inspect", "examples/create-order.pact.json",
+    ]).output()
+    assert_eq(inspected.exit_code(), 0)
+    assert_true(
+      @json.parse(inspected.stdout())
+      is {
+        "provider": String("orders-api"),
+        "interactions": [
+          {
+            "method": String("POST"),
+            "provider_states": [String("order exists")],
+            ..
+          },
+        ],
+        ..
+      },
+    )
+    assert_eq(setups, 0)
+    assert_eq(creations, 0)
     let before = requests
     assert_true(
       (Some(@runner.verify(contract, origin)) catch { _ => None }) is None,
@@ -220,6 +240,11 @@ async fn main {
     }
     @fs.write_file(invalid[:], b"\xff")
     let attempts = setups
+    let inspect_failure = @shell.Cmd(moon, [
+      "run", "--target", target, "cmd/probe", "--", "--inspect", invalid,
+    ]).output()
+    assert_eq(inspect_failure.exit_code(), 2)
+    assert_eq(inspect_failure.stdout(), "")
     let refused = @shell.Cmd(moon, [
       "run",
       "--target",
