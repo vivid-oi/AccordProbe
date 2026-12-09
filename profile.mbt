@@ -186,9 +186,19 @@ pub fn compile(source : String) -> Contract raise ContractError {
         }
       }
     }
-    let body = req(response, "body")
-    body_numbers(body)
-    compiled.push(compile_matchers(body, rules(response)))
+    let body_rules = rules(response)
+    match response.get("body") {
+      Some(body) => {
+        body_numbers(body)
+        compiled.push(compile_matchers(body, body_rules))
+      }
+      None => {
+        if !body_rules.is_empty() {
+          raise Invalid("response body matching rules require an example body")
+        }
+        compiled.push(Map([]))
+      }
+    }
     if i.get("providerStates") is Some(states) {
       guard states is Array(states) && states.length() <= 16 else {
         raise Invalid("providerStates must be a bounded array")
@@ -297,8 +307,6 @@ pub fn Contract::match_response(
   guard self.interaction(index) is { "response": Object(response), .. } else {
     abort("compiled")
   }
-  let actual = parse_json(body)
-  body_numbers(actual)
   let out : Array[Mismatch] = []
   if req(response, "status") != Json(status) {
     out.push({ path: "/status", reason: "status differs", })
@@ -311,6 +319,17 @@ pub fn Contract::match_response(
       reason: "expected application/json",
     })
   }
-  compare(req(response, "body"), actual, "/body", self.matchers[index], out)
+  if response.get("body") is Some(expected) {
+    if body.is_empty() {
+      out.push({
+        path: "/body",
+        reason: "expected JSON body, received no content",
+      })
+    } else {
+      let actual = parse_json(body)
+      body_numbers(actual)
+      compare(expected, actual, "/body", self.matchers[index], out)
+    }
+  }
   out
 }

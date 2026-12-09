@@ -1,0 +1,10 @@
+{
+  "consumer": {"name": "operations-ui"},
+  "provider": {"name": "service-api"},
+  "metadata": {"pactSpecification": {"version": "3.0.0"}},
+  "interactions": [{
+    "description": "service readiness acknowledged without a body",
+    "request": {"method": "GET", "path": "/ready"},
+    "response": {"status": 204}
+  }]
+}

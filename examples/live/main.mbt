@@ -68,6 +68,17 @@ async fn main {
             } else {
               "{\"id\":9,\"state\":\"paid\",\"tags\":[\"online\"]}"
             }
+          } else if request.path == "/ready" && request.meth == Get {
+            connection.send_response(
+              if broken {
+                200
+              } else {
+                204
+              },
+              "Readiness",
+            )
+            connection.end_response()
+            return
           } else if request.path.has_prefix("/search") && request.meth == Get {
             search_targets.push(request.path)
             if request.path !=
@@ -217,6 +228,23 @@ async fn main {
     assert_eq(search_targets, [
       "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second", "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second",
     ])
+    for changed in [false, true] {
+      broken = changed
+      let readiness = @shell.Cmd(moon, [
+        "run", "--target", target, "cmd/probe", "--", "examples/no-content.pact.json",
+        origin,
+      ]).output()
+      assert_eq(readiness.exit_code(), if changed { 1 } else { 0 })
+      guard @json.parse(readiness.stdout())
+        is [{ "errors": [], "mismatches": Array(diffs), .. }] else {
+        fail("readiness report: " + readiness.stdout() + readiness.stderr())
+      }
+      if changed {
+        assert_true(diffs is [{ "path": String("/status"), .. }])
+      } else {
+        assert_true(diffs.is_empty())
+      }
+    }
     assert_eq(setups, cleanups)
     println(
       "HTTP/CLI integration passed: response/state failures, invalid input, Unicode and repeated query parameters; all state attempts cleaned",

@@ -6,7 +6,7 @@ The repository license is reproduced here from master commit
 [2746817263962c3c470e2f16157153eb78c299bd](https://github.com/pact-foundation/pact-specification/blob/2746817263962c3c470e2f16157153eb78c299bd/LICENSE).
 The V3 branch itself has no separate license file.
 
-Thirteen selected JSON-body cases check literal/nested/scalar-type behavior;
+Fourteen selected cases check literal, nested, scalar-type and omitted-body behavior.
 `objects in array type matching.json` is deliberately rejected because it needs
 composite type rules and wildcards. This is a selected compatibility regression
 suite, not full Pact conformance or reference-engine differential validation.
@@ -14,7 +14,8 @@ suite, not full Pact conformance or reference-engine differential validation.
 `upstream_test.mbt` retains each expected response body/header/rule unchanged,
 adds status 200 and a synthetic GET request, and serializes the actual JSON body
 for the public matcher. It compares the result with the original `match` flag.
-No missing-body, XML, decimal, message or request-matching semantics are inferred.
+The omitted-body vector asserts that an undeclared body places no constraint on
+the actual body. XML, decimal, message and request-matching cases are outside this suite.
 
 Regenerate the portable embedded data without network access:
 

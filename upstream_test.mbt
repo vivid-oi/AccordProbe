@@ -50,6 +50,6 @@ test "selected upstream V3 body vectors use original expected outcomes" {
     assert_eq(@accordprobe.compile(plan.encode()).encode(), plan.encode())
     supported += 1
   }
-  assert_eq(supported, 13)
+  assert_eq(supported, 14)
   assert_eq(refused, 1)
 }
