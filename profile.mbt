@@ -7,6 +7,7 @@ pub suberror ContractError {
 pub struct Contract {
   priv source : Json
   priv matchers : Array[Map[String, Bool]]
+  priv targets : Array[String]
 }
 
 ///|
@@ -138,6 +139,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
   }
   let seen : Map[String, Bool] = Map([])
   let compiled : Array[Map[String, Bool]] = []
+  let targets : Array[String] = []
   for item in items {
     let i = object(
       item,
@@ -149,20 +151,15 @@ pub fn compile(source : String) -> Contract raise ContractError {
       raise Invalid("empty/duplicate interaction description")
     }
     seen[name] = true
-    let request = object(req(i, "request"), ["method", "path"], "request")
+    let request = object(
+      req(i, "request"),
+      ["method", "path", "query"],
+      "request",
+    )
     if req(request, "method") != Json("GET") {
       raise Invalid("only GET supported")
     }
-    let path = string(req(request, "path"))
-    if !path.has_prefix("/") ||
-      path.has_prefix("//") ||
-      path.contains("?") ||
-      path.contains("#") ||
-      path.to_array().any(c => c <= ' ' || c == '\u007f' || c == '\\') {
-      raise Invalid(
-        "expected origin-relative path without query/fragment/control characters",
-      )
-    }
+    targets.push(compile_target(request))
     let response = object(
       req(i, "response"),
       ["status", "body", "headers", "matchingRules"],
@@ -209,7 +206,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
       }
     }
   }
-  { source: value, matchers: compiled, }
+  { source: value, matchers: compiled, targets, }
 }
 
 ///|

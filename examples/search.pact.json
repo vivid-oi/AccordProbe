@@ -1,0 +1,10 @@
+{
+  "consumer": {"name": "catalog-ui"},
+  "provider": {"name": "catalog-api"},
+  "metadata": {"pactSpecification": {"version": "3.0.0"}},
+  "interactions": [{
+    "description": "search with Unicode and repeated filters",
+    "request": {"method": "GET", "path": "/search", "query": {"tag": ["a&b", "second"], "q": ["中文 +"], "empty": [""]}},
+    "response": {"status": 200, "body": {"ok": true}}
+  }]
+}

@@ -1,0 +1,114 @@
+///|
+fn percent_encode(value : String) -> String raise ContractError {
+  if value.length() > 8192 {
+    raise Invalid("query component exceeds target budget")
+  }
+  let bytes = @utf8.encode(value)
+  // Refuse lossy encoding of any ill-formed UTF-16 input.
+  let decoded = @utf8.decode(bytes, ignore_bom=false) catch {
+    _ => raise Invalid("invalid query Unicode")
+  }
+  if decoded != value {
+    raise Invalid("query Unicode cannot be encoded losslessly")
+  }
+  let hex = "0123456789ABCDEF"
+  let out = StringBuilder()
+  let mut length = 0
+  for byte in bytes {
+    let n = byte.to_int()
+    if (n >= 65 && n <= 90) ||
+      (n >= 97 && n <= 122) ||
+      (n >= 48 && n <= 57) ||
+      n == 45 ||
+      n == 46 ||
+      n == 95 ||
+      n == 126 {
+      out.write_char(n.unsafe_to_char())
+      length += 1
+    } else {
+      out.write_string(
+        "%" +
+        hex[n / 16:n / 16 + 1].to_owned() +
+        hex[n % 16:n % 16 + 1].to_owned(),
+      )
+      length += 3
+    }
+    if length > 8192 {
+      raise Invalid("encoded query component exceeds target budget")
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn compile_target(request : Map[String, Json]) -> String raise ContractError {
+  let path = string(req(request, "path"))
+  if !path.has_prefix("/") ||
+    path.has_prefix("//") ||
+    path.contains("?") ||
+    path.contains("#") ||
+    path.to_array().any(c => c <= ' ' || c == '\u007f' || c == '\\') {
+    raise Invalid(
+      "expected origin-relative path without query/fragment/control characters",
+    )
+  }
+  // Paths are retained verbatim. Query values alone are percent-encoded.
+  let query = request.get("query").unwrap_or(Json::empty_object())
+  guard query is Object(params) else {
+    raise Invalid("request/query must be an object of string arrays")
+  }
+  let keys = params.keys().collect()
+  keys.sort_by((a, b) => a.lexical_compare(b))
+  let mut target = path
+  let mut pairs = 0
+  for key in keys {
+    guard params[key] is Array(values) && !values.is_empty() else {
+      raise Invalid(
+        "query values must be nonempty string arrays; bare/null parameters unsupported",
+      )
+    }
+    let encoded_key = percent_encode(key)
+    for value in values {
+      guard value is String(text) else {
+        raise Invalid("query values must be strings; no coercion is performed")
+      }
+      pairs += 1
+      if pairs > 256 {
+        raise Invalid("query exceeds 256 name/value pairs")
+      }
+      let separator = if pairs == 1 { "?" } else { "&" }
+      target += separator + encoded_key + "=" + percent_encode(text)
+      if target.length() > 8192 {
+        raise Invalid("request target exceeds 8192 code units")
+      }
+    }
+  }
+  if target.length() > 8192 {
+    raise Invalid("request target exceeds 8192 code units")
+  }
+  target
+}
+
+///|
+/// The exact origin-relative target used by Send, including encoded query pairs.
+/// Query names sort lexically; repeated values keep their declared order.
+///
+/// ```mbt check
+/// test {
+///   let plan = @accordprobe.compile(
+///     (
+///       #|{"consumer":{"name":"ui"},"provider":{"name":"api"},"metadata":{"pactSpecification":{"version":"3.0.0"}},"interactions":[{"description":"search","request":{"method":"GET","path":"/search","query":{"q":["a+b"]}},"response":{"status":200,"body":true}}]}
+///     ),
+///   )
+///   assert_eq(plan.request_target(0), "/search?q=a%2Bb")
+/// }
+/// ```
+pub fn Contract::request_target(
+  self : Contract,
+  index : Int32,
+) -> String raise ContractError {
+  guard self.targets.get(index) is Some(target) else {
+    raise Invalid("interaction index out of range")
+  }
+  target
+}

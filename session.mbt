@@ -82,12 +82,7 @@ pub fn Session::action(self : Session) -> Action {
       let (name, params) = state_info(self.states()[self.attempted])
       Setup(name, params)
     }
-    1 => {
-      guard self.item()["request"] is { "path": String(path), .. } else {
-        abort("compiled")
-      }
-      Send(path)
-    }
+    1 => Send(self.contract.targets[self.index])
     2 => {
       let (name, params) = state_info(self.states()[self.remaining - 1])
       Cleanup(name, params)

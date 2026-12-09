@@ -23,3 +23,8 @@
   Apache-2.0: https://github.com/moonbitlang/async . This dependency is not vendored.
   The CLI's target-specific process exit binding follows the existing
   MetricStitch CLI pattern (same source repository/license noted above).
+- Query serialization follows the V3 object-of-string-arrays format and RFC 3986
+  UTF-8 percent encoding. No external encoder implementation is copied.
+  https://github.com/pact-foundation/pact-specification/tree/c1aba5c7a168690e6742eff800e38f9aa1e74c3a/testcases/request/query
+  https://www.rfc-editor.org/rfc/rfc3986#section-2.1
+  `examples/search.pact.json` is authored synthetic data, Apache-2.0.

@@ -16,7 +16,7 @@ runs in both cases. The CLI exit code gates the build.
 ## Check a MoonBit handler without sockets
 
 A downstream test loads and compiles its contract, obtains each owned
-`interaction(index)`, invokes the handler using the request path, then passes
+`interaction(index)`, invokes the handler using `request_target(index)`, then passes
 its actual status, content type and serialized body to `match_response`.
 Assert the mismatch array is empty. Use `Session` instead when the test must
 coordinate multiple provider states: `Setup` calls local fixture code, `Send`
@@ -39,6 +39,25 @@ scalar. Sibling fields/array elements remain literal unless separately matched;
 array length and order remain exact. Unsupported wildcard/composite rules reject
 the whole contract. `moon test --target wasm --deny-warn` also runs the vendored
 upstream examples, including `matches with type.json` with nested scalar rules.
+
+## Search, filters and pagination
+
+For a GET endpoint such as `/search`, supply `request.query` as
+`{"q":["中文 +"],"tag":["a&b","second"],"empty":[""]}`. `request_target(0)`
+returns `/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second`.
+The HTTP adapter sends this same target, and the session exposes it via `Send`.
+Use the target in local handler adapters too. Values are decoded strings, so an
+input `%20` becomes `%2520`; it does not turn into a space. Existing encoded
+paths are preserved. A stateless search contract needs no state URL:
+
+```sh
+moon run --target wasm cmd/probe -- examples/search.pact.json http://127.0.0.1:8080
+```
+
+The sample provider route and query bytes are checked by `examples/live`; the
+production CLI takes arbitrary contracts that conform to the documented profile.
+An empty query object emits no question mark. Use `{"key":[""]}` for `key=`;
+`{"key":[]}` and null entries raise before any hook or provider request.
 
 ## Custom adapters
 

@@ -21,6 +21,7 @@ async fn main {
   let mut setups = 0
   let mut cleanups = 0
   let mut requests = 0
+  let search_targets : Array[String] = []
   @async.with_task_group(async fn(group) {
     let task = group.spawn(async fn() {
       server.run_forever(
@@ -67,6 +68,13 @@ async fn main {
             } else {
               "{\"id\":9,\"state\":\"paid\",\"tags\":[\"online\"]}"
             }
+          } else if request.path.has_prefix("/search") && request.meth == Get {
+            search_targets.push(request.path)
+            if request.path !=
+              "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second" {
+              code = 422
+            }
+            text = if broken { "{\"ok\":false}" } else { "{\"ok\":true}" }
           } else {
             code = 404
           }
@@ -175,9 +183,43 @@ async fn main {
     ]).output()
     assert_eq(refused.exit_code(), 2)
     assert_eq(setups, attempts)
+    let invalid_item = contract.interaction(0)
+    guard invalid_item is Object(item) && item["request"] is Object(request) else {
+      fail("fixture request")
+    }
+    request["query"] = { "q": [null] }
+    guard @accordprobe.parse_json(contract.encode()) is Object(root) else {
+      fail("fixture root")
+    }
+    root["interactions"] = Json([invalid_item])
+    @fs.write_file(invalid[:], Json(root).stringify())
+    let invalid_query = @shell.Cmd(moon, [
+      "run",
+      "--target",
+      target,
+      "cmd/probe",
+      "--",
+      invalid,
+      origin,
+      origin + "/state",
+    ]).output()
+    assert_eq(invalid_query.exit_code(), 2)
+    assert_eq(setups, attempts)
+    for changed in [false, true] {
+      broken = changed
+      let searched = @shell.Cmd(moon, [
+        "run", "--target", target, "cmd/probe", "--", "examples/search.pact.json",
+        origin,
+      ]).output()
+      assert_eq(searched.exit_code(), if changed { 1 } else { 0 })
+      assert_eq(setups, attempts)
+    }
+    assert_eq(search_targets, [
+      "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second", "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second",
+    ])
     assert_eq(setups, cleanups)
     println(
-      "HTTP/CLI integration passed: success, mismatch, malformed/oversized/invalid UTF-8 bodies, failed setup/cleanup, invalid file; all state attempts cleaned",
+      "HTTP/CLI integration passed: response/state failures, invalid input, Unicode and repeated query parameters; all state attempts cleaned",
     )
   })
 }

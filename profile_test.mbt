@@ -45,7 +45,7 @@ test "unsupported semantics reject the complete contract and permit recovery" {
       ("GET", "POST"),
       ("type", "regex"),
       ("$.id", "$.*"),
-      ("\"path\":", "\"query\":{},\"path\":"),
+      ("\"path\":", "\"query\":\"x=1\",\"path\":"),
       ("\"status\":200", "\"status\":200,\"generators\":{}"),
       ("\"id\":7", "\"id\":7.5"),
     ] {

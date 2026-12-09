@@ -13,6 +13,9 @@ this project explores an independently usable portable MoonBit core.
 `match_response(index, status, content_type, body_text)` checks an actual response,
 returning all observed mismatches with JSON Pointer paths. `encode()` retains
 the supported input model for deterministic compile/encode/compile round trips.
+`request_target(index)` returns the exact encoded target used by a session,
+including the query string. Handler-based adapters should use this target rather
+than reconstructing it from `request.path`.
 
 ```sh
 moon test --target wasm --deny-warn
@@ -56,7 +59,8 @@ Hooks execute against disposable test data controlled by the provider owner.
 `examples/live` starts a loopback server on an OS-assigned port and runs the real
 CLI as a child process against `examples/order.pact.json`. It checks passing and
 broken responses, malformed/oversized/invalid UTF-8 bodies, setup/cleanup failure,
-invalid files, and state cleanup. No external service/account is required. See
+invalid files, state cleanup, and an actual search request with Unicode/repeated
+query parameters from `examples/search.pact.json`. No external service/account is required. See
 [usage scenarios](docs/usage.md) for downstream integration.
 
 HTTP(S) origins have no path prefix, credentials, query or fragment; state URLs
@@ -71,6 +75,13 @@ Process termination/cancellation cannot guarantee external-state cleanup.
 
 - Specification version exactly 3.0.0; 1..256 uniquely described GET interactions.
 - Origin-relative paths without query, fragment, backslash, spaces or controls.
+- Optional V3 `request.query` objects map names to nonempty arrays of strings.
+  UTF-8 query names/values are percent-encoded once (`%20` for spaces, `%2B` for
+  plus); empty strings and repeated values are retained. Keys sort lexically,
+  values retain declaration order. At most 256 pairs and an 8192-code-unit full
+  target. Paths stay verbatim; put query data in `query`, never in `path`.
+  String-form queries, bare/null values, empty value arrays and query matchers
+  are refused rather than coerced or dropped.
 - Required JSON response body, status 100..599 and optional application/json header
   (compared exactly when present; absent headers impose no header assertion).
 - Literal matching: object expected members are required, extra members allowed
@@ -90,7 +101,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
 
-No regex, decimal matching, generators, request headers/body/query, Broker,
+No regex, decimal matching, generators, request headers/body, Broker,
 messages, plugins, XML or multipart support. Unsupported input raises
 `ContractError`; it is never treated as a passing check. Invalid actual JSON
 also raises instead of yielding an empty mismatch report. Source plans are
