@@ -29,6 +29,11 @@ async fn read_contract(path : String) -> @accordprobe.Contract {
 ///|
 async fn execute() -> Int32 {
   let args = @env.args()
+  let usage = "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] [--format json|junit]\n       probe --inspect PACT.json"
+  if args.length() == 2 && args[1] == "--help" {
+    @stdio.stdout.write(usage + "\n")
+    return 0
+  }
   if args.get(1) == Some("--inspect") {
     if args.length() != 3 {
       fail("usage: probe --inspect PACT.json")
@@ -38,9 +43,7 @@ async fn execute() -> Int32 {
     return 0
   }
   if args.length() < 3 {
-    fail(
-      "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] or probe --inspect PACT.json",
-    )
+    fail(usage)
   }
   let mut next = 3
   let state_url = match args.get(next) {
@@ -51,11 +54,25 @@ async fn execute() -> Int32 {
     _ => None
   }
   let selected : Array[String] = []
+  let mut format = None
   while next < args.length() {
-    if args[next] != "--interaction" || next + 1 >= args.length() {
-      fail("expected --interaction followed by an exact description")
+    let flag = args[next]
+    guard args.get(next + 1) is Some(value) else {
+      fail("missing value for " + flag)
     }
-    selected.push(args[next + 1])
+    match flag {
+      "--interaction" => selected.push(value)
+      "--format" => {
+        if format is Some(_) {
+          fail("--format may be specified once")
+        }
+        if value != "json" && value != "junit" {
+          fail("--format must be json or junit")
+        }
+        format = Some(value)
+      }
+      _ => fail("unknown option: " + flag)
+    }
     next += 2
   }
   let full_contract = read_contract(args[1])
@@ -68,7 +85,12 @@ async fn execute() -> Int32 {
     Some(url) => @runner.verify(contract, args[2], state_url=url)
     None => @runner.verify(contract, args[2])
   }
-  @stdio.stdout.write(session.report().stringify() + "\n")
+  let report = if format == Some("junit") {
+    session.junit()
+  } else {
+    session.report().stringify() + "\n"
+  }
+  @stdio.stdout.write(report)
   session.exit_code()
 }
 

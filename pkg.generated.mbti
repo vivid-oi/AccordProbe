@@ -58,6 +58,7 @@ pub struct Session {
 pub fn Session::accept(Self, Event) -> Unit raise ContractError
 pub fn Session::action(Self) -> Action
 pub fn Session::exit_code(Self) -> Int32
+pub fn Session::junit(Self) -> String raise ContractError
 pub fn Session::new(Contract) -> Self
 pub fn Session::report(Self) -> @json.Json raise ContractError
 

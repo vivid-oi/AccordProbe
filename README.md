@@ -18,6 +18,7 @@ including the query string. Handler-based adapters should use this target rather
 than reconstructing it from `request.path`.
 
 ```sh
+moon update
 moon test --target wasm --deny-warn
 moon run --target wasm examples/demo
 moon run --target wasm examples/live -- moon wasm
@@ -67,13 +68,16 @@ moon run --target wasm cmd/probe -- examples/create-order.pact.json http://127.0
 
 The `vivid-oi/accordprobe/http` package exposes async `verify(contract, origin,
 state_url?)` on Wasm and Native. The CLI reads a user-supplied Pact file and
-prints a JSON report to stdout; diagnostics go to stderr. Its process exit codes
+prints JSON to stdout by default. Diagnostics go to stderr. Its process exit codes
 have the same 0/1/2 meanings. For an already running provider:
 
 ```sh
 moon update
 moon run --target wasm cmd/probe -- examples/order.pact.json http://127.0.0.1:8080 http://127.0.0.1:8080/state
 ```
+
+Pass `--format junit` to produce a JUnit XML report for CI. The same verification
+exit codes apply. See [report integration](docs/usage.md#publish-a-ci-test-report).
 
 The state endpoint receives POST JSON
 `{"state":"order exists","params":{"id":7},"action":"setup"}` and later

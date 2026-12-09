@@ -29,6 +29,9 @@
   https://www.rfc-editor.org/rfc/rfc3986#section-2.1
   `examples/search.pact.json` is authored synthetic data, Apache-2.0.
 - `examples/no-content.pact.json` is authored synthetic data, Apache-2.0.
+- JUnit report structure follows [GitLab's documented JUnit subset](https://docs.gitlab.com/ci/testing/unit_test_reports/#junit-xml-format-specification)
+  and the [XML 1.0 character rules](https://www.w3.org/TR/xml/#charsets).
+  No external formatter or test implementation is copied.
 - `examples/order-list.pact.json` is authored synthetic data, Apache-2.0.
   Array type and length bounds follow the [Pact matching guide](https://docs.pact.io/implementation_guides/rust/pact_matching#supported-matchers).
 - `examples/create-order.pact.json` is authored synthetic data, Apache-2.0.

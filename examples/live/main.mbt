@@ -426,6 +426,26 @@ async fn main {
       (setups, creations, readiness_requests),
       (selection_before.0, selection_before.1, readiness_before + 1),
     )
+    broken = true
+    let junit = @shell.Cmd(moon, [
+      "run", "--target", target, "cmd/probe", "--", invalid, origin, "--format",
+      "junit", "--interaction", "check readiness only",
+    ]).output()
+    assert_eq(junit.exit_code(), 1)
+    assert_true(
+      junit.stdout().has_prefix("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"),
+    )
+    assert_true(
+      junit.stdout().contains("tests=\"1\" failures=\"1\" errors=\"0\""),
+    )
+    assert_true(
+      junit
+      .stdout()
+      .contains(
+        "<failure message=\"contract mismatch\">/status: status differs",
+      ),
+    )
+    assert_eq((setups, creations), (selection_before.0, selection_before.1))
     assert_eq(setups, cleanups)
     println(
       "HTTP/CLI integration passed: status-only responses, POST JSON, query encoding and state cleanup",

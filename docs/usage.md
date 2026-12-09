@@ -82,3 +82,23 @@ They omit full actual bodies. Reports can exceed the 1M-code-unit input limit
 when a response has many mismatches. Consumers should read them with their usual
 JSON parser. Matchers/format
 extensions not listed in the README require the official Pact verifier today.
+
+## Publish a CI test report
+
+Run the verifier against your test provider. Save its JUnit output so the CI
+runner can show one test case per interaction.
+
+```sh
+moon run --target wasm cmd/probe -- examples/order.pact.json http://127.0.0.1:8080 http://127.0.0.1:8080/state --format junit > accordprobe.xml
+```
+
+For GitLab CI, publish `accordprobe.xml` with `artifacts:reports:junit`. Retain
+the verifier's exit code so an assertion failure still fails the job.
+Completed verifications report assertion failures as `failure` and execution
+errors as `error`. If an interaction has both, the error includes both sets
+of details. The JSON report remains the default. Library users can call
+`Session::junit()` after the session finishes.
+
+CLI input errors before execution produce a stderr diagnostic and exit 2. XML
+1.0 cannot represent certain characters. The XML report writes a visible
+decimal code point marker for those characters, and JSON retains the original text.
