@@ -77,7 +77,8 @@ An invalid event raises without changing the pending action. Cleanup completion
 is required before `report()` can succeed. Do not infer success from an empty
 partial report or an unexecuted compiled contract.
 
-Reports contain descriptions, mismatch paths/reasons and execution error text;
-they do not include full actual bodies. Very large aggregated reports can exceed
-the JSON export budget and are refused rather than truncated. Matchers/format
+Reports contain descriptions, mismatch paths/reasons and execution error text.
+They omit full actual bodies. Reports can exceed the 1M-code-unit input limit
+when a response has many mismatches. Consumers should read them with their usual
+JSON parser. Matchers/format
 extensions not listed in the README require the official Pact verifier today.

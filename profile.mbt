@@ -217,11 +217,19 @@ pub fn Contract::interaction(
   self : Contract,
   index : Int32,
 ) -> Json raise ContractError {
+  detached_json(self.interaction_source(index))
+}
+
+///|
+fn Contract::interaction_source(
+  self : Contract,
+  index : Int32,
+) -> Json raise ContractError {
   guard self.source is { "interactions": Array(a), .. } &&
     a.get(index) is Some(v) else {
     raise Invalid("interaction index out of range")
   }
-  parse_json(v.stringify())
+  v
 }
 
 ///|
@@ -283,7 +291,7 @@ pub fn Contract::match_response(
   content_type : String,
   body : String,
 ) -> Array[Mismatch] raise ContractError {
-  guard self.interaction(index) is { "response": Object(response), .. } else {
+  guard self.interaction_source(index) is { "response": Object(response), .. } else {
     abort("compiled")
   }
   let out : Array[Mismatch] = []

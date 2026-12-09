@@ -1,4 +1,21 @@
 ///|
+// Copy internal values without applying the untrusted input limits to reports
+// or reserializing already validated contract data.
+fn detached_json(value : Json) -> Json {
+  match value {
+    Array(items) => Json(items.map(detached_json))
+    Object(fields) => {
+      let copy : Map[String, Json] = Map([])
+      for key, child in fields {
+        copy[key] = detached_json(child)
+      }
+      Json(copy)
+    }
+    _ => value
+  }
+}
+
+///|
 // Duplicate-key scan adapted from MetricStitch (Apache-2.0); see SOURCES.md.
 // JSON syntax is validated before scanning, so quoted spans and braces are safe.
 pub fn parse_json(source : String) -> Json raise ContractError {

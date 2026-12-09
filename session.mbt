@@ -74,8 +74,7 @@ fn state_info(state : Json) -> (String, Json) {
   }
   let params = s.get("params").unwrap_or(Json::empty_object())
   // Actions cannot expose mutable JSON owned by the contract.
-  let copy = parse_json(params.stringify()) catch { _ => abort("compiled") }
-  (name, copy)
+  (name, detached_json(params))
 }
 
 ///|
@@ -204,7 +203,7 @@ pub fn Session::report(self : Session) -> Json raise ContractError {
   if self.phase != 3 {
     raise Invalid("session has pending work")
   }
-  parse_json(Json(self.reports).stringify())
+  Json(self.reports.map(detached_json))
 }
 
 ///|
