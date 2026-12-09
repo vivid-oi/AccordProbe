@@ -26,7 +26,7 @@ test "selected upstream V3 body vectors use original expected outcomes" {
       is {
         "match": expected_match,
         "expected": expected,
-        "actual": { "body": body, "headers": Object(headers), .. },
+        "actual": { "body"? : body, "headers": Object(headers), .. },
         ..
       } else {
       fail("unexpected upstream format: " + name)
@@ -43,13 +43,18 @@ test "selected upstream V3 body vectors use original expected outcomes" {
       Some(String(s)) => s
       _ => ""
     }
-    let diffs = plan.match_response(0, 200, content_type, body.stringify())
+    let diffs = plan.match_response(
+      0,
+      200,
+      content_type,
+      body.map(v => v.stringify()).unwrap_or(""),
+    )
     if Json(diffs.is_empty()) != expected_match {
       fail("upstream mismatch: " + name)
     }
     assert_eq(@accordprobe.compile(plan.encode()).encode(), plan.encode())
     supported += 1
   }
-  assert_eq(supported, 16)
+  assert_eq(supported, 17)
   assert_eq(refused, 1)
 }

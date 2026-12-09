@@ -10,9 +10,9 @@
   implementation code is copied.
   https://github.com/pact-foundation/pact-specification (MIT)
   https://docs.pact.io/implementation_guides/rust/pact_matching
-- Seventeen Pact V3 response JSON vectors are vendored under
+- Eighteen Pact V3 response JSON vectors are vendored under
   `fixtures/pact-v3` from commit `c1aba5c7a168690e6742eff800e38f9aa1e74c3a`.
-  Sixteen are matched against their original expected outcomes. The remaining
+  Seventeen are matched against their original expected outcomes. The remaining
   composite/wildcard case must be refused. Generated `vectors_test.mbt` embeds
   the same data with normalized line endings for portable tests. The MIT notice
   from repository master `2746817263962c3c470e2f16157153eb78c299bd` is retained

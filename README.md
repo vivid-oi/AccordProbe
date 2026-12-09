@@ -97,8 +97,14 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   target. Paths stay verbatim; put query data in `query`, never in `path`.
   String-form queries, bare/null values, empty value arrays and query matchers
   are refused rather than coerced or dropped.
-- Status 100..599 and optional application/json header
-  (compared exactly when present; absent headers impose no header assertion).
+- Status 100..599 and an optional `Content-Type` response header declared as
+  a string or one-element string array. The supported media type is
+  `application/json` with optional `charset=utf-8`. Header names, media type
+  and charset are case insensitive. The verifier accepts quoted UTF-8 and
+  surrounding HTTP whitespace. An explicit charset must appear in the
+  response. A bare JSON expectation also accepts a UTF-8 parameter. Duplicate
+  values and unsupported parameters are rejected in the contract and reported
+  as mismatches in the response.
 - Omitting `response.body` makes verification status/header-only, as used by
   [the 204 readiness example](examples/no-content.pact.json). A present body is
   a JSON value, including explicit `null` or `""`. Zero received bytes are a
@@ -143,7 +149,7 @@ CI runs portable tests/examples and actual Native tests, including live HTTP/CLI
 on Linux, macOS and Windows. The async adapter/CLI is intentionally excluded from
 Wasm-GC and JavaScript; the pure contract/session core supports both.
 
-Sixteen selected upstream Pact V3 response vectors match their original
+Seventeen selected upstream Pact V3 response vectors match their original
 outcomes. A wildcard case outside the supported profile is rejected. Provenance,
 adapter boundaries and offline regeneration are in [fixtures/pact-v3](fixtures/pact-v3/README.md).
 This selected suite does not establish full conformance.

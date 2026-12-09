@@ -38,6 +38,9 @@ fn upstream_cases() -> Array[(String, String)] {
       "objects in array second matches.json", "{\n  \"match\": false,\n  \"comment\": \"Property of second object matches, but unexpected element recieved\",\n  \"expected\" : {\n    \"headers\": {\"Content-Type\": \"application/json\"},\n    \"body\": [\n\t\t{\"favouriteColor\": \"red\"}\n\t]\n  },\n  \"actual\": {\n    \"headers\": {\"Content-Type\": \"application/json\"},\n    \"body\": [\n\t\t{\"favouriteColor\": \"blue\",\n\t\t\"favouriteNumber\": 4},\n\t\t{\"favouriteColor\": \"red\",\n\t\t\"favouriteNumber\": 2}\n\t]\n  }\n}",
     ),
     (
+      "matches content type with charset.json", "{\n  \"match\": true,\n  \"comment\": \"Headers match when the actual includes additional parameters\",\n  \"expected\" : {\n    \"headers\": {\n      \"Content-Type\": \"application/json\"\n    }\n  },\n  \"actual\": {\n    \"headers\": {\n      \"Content-Type\": \"application/json; charset=UTF-8\"\n    }\n  }\n}\n",
+    ),
+    (
       "unexpected key with not null value.json", "{\n  \"match\": true,\n  \"comment\": \"Unexpected phone number\",\n  \"expected\" : {\n    \"headers\": {\"Content-Type\": \"application/json\"},\n    \"body\": {\n      \"alligator\":{\n        \"name\": \"Mary\"\n      }\n    }\n  },\n  \"actual\": {\n    \"headers\": {\"Content-Type\": \"application/json\"},\n    \"body\": {\n      \"alligator\":{\n        \"name\": \"Mary\",\n        \"phoneNumber\": \"12345678\"\n      }\n    }\n  }\n}",
     ),
     (

@@ -13,6 +13,7 @@ async fn main {
   let origin = "http://127.0.0.1:" + server.addr.port().to_string()
   let mut ready = false
   let mut broken = false
+  let mut wrong_media_type = false
   let mut malformed = false
   let mut oversized = false
   let mut invalid_utf8 = false
@@ -29,6 +30,7 @@ async fn main {
         async fn(request, body, connection) {
           let mut code = 200
           let mut text = "{}"
+          let mut media_type = "application/json"
           if request.path == "/state" && request.meth == Post {
             let data = body.read_all().json()
             guard data
@@ -112,6 +114,11 @@ async fn main {
             return
           } else if request.path.has_prefix("/search") && request.meth == Get {
             search_targets.push(request.path)
+            media_type = if wrong_media_type {
+              "application/json"
+            } else {
+              "Application/JSON; Charset=\"UTF-8\""
+            }
             if request.path !=
               "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second" {
               code = 422
@@ -124,7 +131,7 @@ async fn main {
             code,
             "probe fixture",
             extra_headers=Map([
-              (@wire.CaseInsensitiveString("content-type"), "application/json"),
+              (@wire.CaseInsensitiveString("content-type"), media_type),
             ]),
           )
           if invalid_utf8 && request.path == "/orders/7" {
@@ -259,6 +266,23 @@ async fn main {
     assert_eq(search_targets, [
       "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second", "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second",
     ])
+    broken = false
+    wrong_media_type = true
+    let bad_media = @shell.Cmd(moon, [
+      "run", "--target", target, "cmd/probe", "--", "examples/search.pact.json",
+      origin,
+    ]).output()
+    assert_eq(bad_media.exit_code(), 1)
+    assert_true(
+      @json.parse(bad_media.stdout())
+      is [
+        {
+          "errors": [],
+          "mismatches": [{ "path": String("/headers/content-type"), .. }],
+          ..
+        },
+      ],
+    )
     for changed in [false, true] {
       broken = changed
       let readiness = @shell.Cmd(moon, [

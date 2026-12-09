@@ -8,6 +8,7 @@ pub struct Contract {
   priv source : Json
   priv matchers : Array[Map[String, BodyRule]]
   priv requests : Array[RequestExample]
+  priv response_media : Array[JsonMedia?]
 }
 
 ///|
@@ -140,6 +141,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
   let seen : Map[String, Bool] = Map([])
   let compiled : Array[Map[String, BodyRule]] = []
   let requests : Array[RequestExample] = []
+  let response_media : Array[JsonMedia?] = []
   for item in items {
     let i = object(
       item,
@@ -163,21 +165,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
       n.floor() == n else {
       raise Invalid("invalid response status")
     }
-    if response.get("headers") is Some(h) {
-      let headers = object(
-        h,
-        ["Content-Type", "content-type"],
-        "response/headers",
-      )
-      if headers.length() > 1 {
-        raise Invalid("duplicate content-type")
-      }
-      for v in headers.values() {
-        if string(v) != "application/json" {
-          raise Invalid("only application/json supported")
-        }
-      }
-    }
+    response_media.push(compile_response_media(response.get("headers")))
     let body_rules = rules(response)
     match response.get("body") {
       Some(body) => {
@@ -208,7 +196,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
       }
     }
   }
-  { source: value, matchers: compiled, requests, }
+  { source: value, matchers: compiled, requests, response_media, }
 }
 
 ///|
@@ -302,12 +290,15 @@ pub fn Contract::match_response(
   if req(response, "status") != Json(status) {
     out.push({ path: "/status", reason: "status differs", })
   }
-  if response.get("headers") is Some(Object(h)) &&
-    !h.is_empty() &&
-    content_type != "application/json" {
+  if self.response_media[index] is Some(expected) &&
+    !matches_json_media(expected, content_type) {
     out.push({
       path: "/headers/content-type",
-      reason: "expected application/json",
+      reason: if expected is JsonUtf8 {
+        "expected application/json with UTF-8 charset"
+      } else {
+        "expected application/json"
+      },
     })
   }
   if response.get("body") is Some(expected) {
