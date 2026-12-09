@@ -1,0 +1,11 @@
+name = "vivid-oi/accordprobe"
+
+version = "0.1.0"
+
+license = "Apache-2.0"
+
+repository = "https://github.com/vivid-oi/AccordProbe"
+
+readme = "README.md"
+
+description = "Bounded Pact V3 HTTP JSON profile verification with explicit unsupported diagnostics"

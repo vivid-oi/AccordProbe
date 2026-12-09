@@ -1,0 +1,5 @@
+import {
+  "vivid-oi/accordprobe",
+}
+
+pkgtype(kind: "executable")

@@ -1,0 +1,40 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vivid-oi/accordprobe"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn compile(String) -> Contract raise ContractError
+
+pub fn parse_json(String) -> @json.Json raise ContractError
+
+// Errors
+pub suberror ContractError {
+  Invalid(String)
+}
+
+// Types and methods
+pub struct Contract {
+  // private fields
+}
+pub fn Contract::count(Self) -> Int32
+pub fn Contract::encode(Self) -> String
+pub fn Contract::interaction(Self, Int32) -> @json.Json raise ContractError
+pub fn Contract::match_response(Self, Int32, Int32, String, String) -> Array[Mismatch] raise ContractError
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Mismatch {
+  path : String
+  reason : String
+}
+pub fn Mismatch::equal(Self, Self) -> Bool
+pub fn Mismatch::not_equal(Self, Self) -> Bool
+pub fn Mismatch::to_json(Self) -> @json.Json
+pub fn Mismatch::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits
