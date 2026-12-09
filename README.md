@@ -53,6 +53,18 @@ moon run --target wasm cmd/probe -- --inspect examples/create-order.pact.json
 
 Inspection exits with 0 on success or 2 for invalid input.
 
+To reproduce a failure in a contract with several interactions, pass
+`--interaction DESCRIPTION` after the provider origin and any state URL.
+Descriptions are exact and case sensitive. Repeat the flag to select several
+interactions. The verifier compiles the entire Pact first and runs the selected
+interactions in their original order. Unknown or repeated descriptions exit
+with 2 before any request. The report and state setup cover only the selection.
+`Contract::select()` provides the same behavior for library callers.
+
+```sh
+moon run --target wasm cmd/probe -- examples/create-order.pact.json http://127.0.0.1:8080 http://127.0.0.1:8080/state --interaction "create order in a disposable fixture"
+```
+
 The `vivid-oi/accordprobe/http` package exposes async `verify(contract, origin,
 state_url?)` on Wasm and Native. The CLI reads a user-supplied Pact file and
 prints a JSON report to stdout; diagnostics go to stderr. Its process exit codes

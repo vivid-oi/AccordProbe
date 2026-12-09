@@ -33,6 +33,7 @@ pub fn Contract::encode(Self) -> String
 pub fn Contract::interaction(Self, Int32) -> @json.Json raise ContractError
 pub fn Contract::match_response(Self, Int32, Int32, String, String) -> Array[Mismatch] raise ContractError
 pub fn Contract::request_target(Self, Int32) -> String raise ContractError
+pub fn Contract::select(Self, ArrayView[String]) -> Self raise ContractError
 pub fn Contract::summary(Self) -> @json.Json
 
 pub(all) enum Event {

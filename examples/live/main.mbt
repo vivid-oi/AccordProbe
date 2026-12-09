@@ -23,6 +23,7 @@ async fn main {
   let mut cleanups = 0
   let mut requests = 0
   let mut creations = 0
+  let mut readiness_requests = 0
   let search_targets : Array[String] = []
   @async.with_task_group(async fn(group) {
     let task = group.spawn(async fn() {
@@ -102,6 +103,7 @@ async fn main {
               "{\"orders\":[{\"id\":9,\"status\":\"paid\"},{\"id\":10,\"status\":\"pending\"}]}"
             }
           } else if request.path == "/ready" && request.meth == Get {
+            readiness_requests += 1
             connection.send_response(
               if broken {
                 200
@@ -367,6 +369,63 @@ async fn main {
         assert_true(diffs.is_empty())
       }
     }
+    broken = false
+    let create = @accordprobe.compile(
+      @fs.read_file("examples/create-order.pact.json").text(),
+    )
+    let readiness = @accordprobe.compile(
+      @fs.read_file("examples/no-content.pact.json").text(),
+    )
+    let mixed = @accordprobe.parse_json(create.encode())
+    guard mixed is Object(mixed_root) &&
+      readiness.interaction(0) is Object(readiness_item) else {
+      fail("selection fixture")
+    }
+    readiness_item["description"] = Json("check readiness only")
+    mixed_root["interactions"] = Json([
+      create.interaction(0),
+      Json(readiness_item),
+    ])
+    @fs.write_file(invalid[:], mixed.stringify())
+    let selection_before = (setups, creations, readiness_requests)
+    let unknown = @shell.Cmd(moon, [
+      "run",
+      "--target",
+      target,
+      "cmd/probe",
+      "--",
+      invalid,
+      origin,
+      origin + "/state",
+      "--interaction",
+      "check readiness only",
+      "--interaction",
+      "missing",
+    ]).output()
+    assert_eq(unknown.exit_code(), 2)
+    assert_true(unknown.stderr().contains("unknown interaction description"))
+    assert_eq((setups, creations, readiness_requests), selection_before)
+    let readiness_before = readiness_requests
+    let subset = @shell.Cmd(moon, [
+      "run", "--target", target, "cmd/probe", "--", invalid, origin, "--interaction",
+      "check readiness only",
+    ]).output()
+    assert_eq(subset.exit_code(), 0)
+    assert_true(
+      @json.parse(subset.stdout())
+      is [
+        {
+          "description": String("check readiness only"),
+          "errors": [],
+          "mismatches": [],
+          ..
+        },
+      ],
+    )
+    assert_eq(
+      (setups, creations, readiness_requests),
+      (selection_before.0, selection_before.1, readiness_before + 1),
+    )
     assert_eq(setups, cleanups)
     println(
       "HTTP/CLI integration passed: status-only responses, POST JSON, query encoding and state cleanup",

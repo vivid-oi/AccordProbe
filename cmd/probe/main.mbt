@@ -37,16 +37,36 @@ async fn execute() -> Int32 {
     @stdio.stdout.write(contract.summary().stringify() + "\n")
     return 0
   }
-  if args.length() < 3 || args.length() > 4 {
+  if args.length() < 3 {
     fail(
-      "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] or probe --inspect PACT.json",
+      "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] or probe --inspect PACT.json",
     )
   }
-  let contract = read_contract(args[1])
-  let session = if args.length() == 4 {
-    @runner.verify(contract, args[2], state_url=args[3])
+  let mut next = 3
+  let state_url = match args.get(next) {
+    Some(url) if !url.has_prefix("--") => {
+      next += 1
+      Some(url)
+    }
+    _ => None
+  }
+  let selected : Array[String] = []
+  while next < args.length() {
+    if args[next] != "--interaction" || next + 1 >= args.length() {
+      fail("expected --interaction followed by an exact description")
+    }
+    selected.push(args[next + 1])
+    next += 2
+  }
+  let full_contract = read_contract(args[1])
+  let contract = if selected.is_empty() {
+    full_contract
   } else {
-    @runner.verify(contract, args[2])
+    full_contract.select(selected[:])
+  }
+  let session = match state_url {
+    Some(url) => @runner.verify(contract, args[2], state_url=url)
+    None => @runner.verify(contract, args[2])
   }
   @stdio.stdout.write(session.report().stringify() + "\n")
   session.exit_code()
