@@ -1,7 +1,9 @@
 ///|
-// Restricted exact Pact paths: $.object.field[0].field. Composite matchers and
-// wildcards are intentionally refused rather than approximating cascading rules.
-fn scalar_target(body : Json, path : String) -> String raise ContractError {
+// Restricted exact Pact paths: $.object.field[0].field.
+fn resolve_target(
+  body : Json,
+  path : String,
+) -> (String, Json) raise ContractError {
   if !path.has_prefix("$") {
     raise Invalid("matcher path must start with $")
   }
@@ -65,32 +67,117 @@ fn scalar_target(body : Json, path : String) -> String raise ContractError {
       _ => raise Invalid(path + ": unsupported matcher path syntax")
     }
   }
-  guard target is (String(_) | True | False | Number(_)) else {
-    raise Invalid(path + ": type matcher must target a scalar example")
+  (location, target)
+}
+
+///|
+priv enum BodyRule {
+  ScalarType
+  ArrayType(Int32, Int32?)
+}
+
+///|
+fn typed_scalar(value : Json) -> Bool {
+  value is (String(_) | True | False | Number(_))
+}
+
+///|
+fn type_rule_fields(rule : Json) -> Map[String, Json] raise ContractError {
+  let group = object(rule, ["matchers", "combine"], "rule")
+  if group.get("combine").unwrap_or(Json("AND")) != Json("AND") {
+    raise Invalid("only AND supported")
   }
-  location
+  guard req(group, "matchers") is [m] else {
+    raise Invalid("expected one type matcher")
+  }
+  let fields = object(m, ["match", "min", "max"], "matcher")
+  if fields.get("match") != Some(Json("type")) {
+    raise Invalid("only type matchers supported")
+  }
+  fields
+}
+
+///|
+fn array_bound(
+  fields : Map[String, Json],
+  key : String,
+) -> Int32? raise ContractError {
+  match fields.get(key) {
+    None => None
+    Some(Number(n, ..)) if n >= 0.0 && n <= 1000000.0 && n.floor() == n =>
+      Some(n.to_int())
+    _ => raise Invalid("array " + key + " must be an integer in 0..1000000")
+  }
+}
+
+///|
+fn array_type_example(value : Json) -> Bool {
+  match value {
+    [Object(fields)] => !fields.is_empty() && fields.values().all(typed_scalar)
+    [item] => typed_scalar(item)
+    _ => false
+  }
 }
 
 ///|
 fn compile_matchers(
   body : Json,
   matchers : Map[String, Json],
-) -> Map[String, Bool] raise ContractError {
+) -> Map[String, BodyRule] raise ContractError {
   if matchers.length() > 256 {
     raise Invalid("too many matching rules")
   }
-  let compiled : Map[String, Bool] = Map([])
+  let compiled : Map[String, BodyRule] = Map([])
+  let element_rules : Array[(String, String)] = []
   for path, rule in matchers {
-    let group = object(rule, ["matchers", "combine"], "rule")
-    if group.get("combine").unwrap_or(Json("AND")) != Json("AND") {
-      raise Invalid("only AND supported")
+    let fields = type_rule_fields(rule)
+    let min = array_bound(fields, "min")
+    let max = array_bound(fields, "max")
+    if path.has_suffix("[*]") {
+      let (parent, _) = resolve_target(
+        body,
+        path[:path.length() - 3].to_owned(),
+      )
+      if min is Some(_) || max is Some(_) {
+        raise Invalid(path + ": item type rules cannot declare length bounds")
+      }
+      element_rules.push((path, parent))
+      continue
     }
-    guard req(group, "matchers") is [Object(m)] &&
-      m.length() == 1 &&
-      m.get("match") == Some(Json("type")) else {
-      raise Invalid("only a single type matcher supported")
+    let (location, target) = resolve_target(body, path)
+    if array_type_example(target) {
+      let min = min.unwrap_or(0)
+      if max is Some(max) && min > max {
+        raise Invalid(path + ": array minimum exceeds maximum")
+      }
+      compiled[location] = ArrayType(min, max)
+    } else if typed_scalar(target) && min is None && max is None {
+      compiled[location] = ScalarType
+    } else {
+      raise Invalid(
+        path +
+        ": expected a scalar or a one-element array with a scalar or flat record example",
+      )
     }
-    compiled[scalar_target(body, path)] = true
+  }
+  for (path, parent) in element_rules {
+    guard compiled.get(parent) is Some(ArrayType(_, _)) else {
+      raise Invalid(
+        path + ": item wildcard requires a type rule on its parent array",
+      )
+    }
+  }
+  for path, rule in compiled {
+    if rule is ArrayType(_, _) {
+      let prefix = path + "/"
+      for other in compiled.keys() {
+        if other.has_prefix(prefix) {
+          raise Invalid(
+            other + ": overrides inside a typed array are unsupported",
+          )
+        }
+      }
+    }
   }
   compiled
 }

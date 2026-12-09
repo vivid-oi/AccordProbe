@@ -10,9 +10,9 @@
   implementation code is copied.
   https://github.com/pact-foundation/pact-specification (MIT)
   https://docs.pact.io/implementation_guides/rust/pact_matching
-- Fifteen unmodified Pact V3 response JSON vectors are vendored under
+- Seventeen Pact V3 response JSON vectors are vendored under
   `fixtures/pact-v3` from commit `c1aba5c7a168690e6742eff800e38f9aa1e74c3a`.
-  Fourteen are matched against their original expected outcomes. The remaining
+  Sixteen are matched against their original expected outcomes. The remaining
   composite/wildcard case must be refused. Generated `vectors_test.mbt` embeds
   the same data with normalized line endings for portable tests. The MIT notice
   from repository master `2746817263962c3c470e2f16157153eb78c299bd` is retained
@@ -29,5 +29,7 @@
   https://www.rfc-editor.org/rfc/rfc3986#section-2.1
   `examples/search.pact.json` is authored synthetic data, Apache-2.0.
 - `examples/no-content.pact.json` is authored synthetic data, Apache-2.0.
+- `examples/order-list.pact.json` is authored synthetic data, Apache-2.0.
+  Array type and length bounds follow the [Pact matching guide](https://docs.pact.io/implementation_guides/rust/pact_matching#supported-matchers).
 - `examples/create-order.pact.json` is authored synthetic data, Apache-2.0.
   Its POST method, body and header shape follow the [Pact V3 schema](https://github.com/pactflow/pact-schemas/blob/main/dist/pact-schema-v3.json).

@@ -1,0 +1,14 @@
+{
+  "consumer": {"name": "orders-ui"},
+  "provider": {"name": "orders-api"},
+  "metadata": {"pactSpecification": {"version": "3.0.0"}},
+  "interactions": [{
+    "description": "recent orders have at least one record",
+    "request": {"method": "GET", "path": "/recent-orders"},
+    "response": {
+      "status": 200,
+      "body": {"orders": [{"id": 7, "status": "paid"}]},
+      "matchingRules": {"body": {"$.orders": {"matchers": [{"match": "type", "min": 1, "max": 20}]}}}
+    }
+  }]
+}

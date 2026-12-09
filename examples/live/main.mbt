@@ -93,6 +93,12 @@ async fn main {
             } else {
               code = 422
             }
+          } else if request.path == "/recent-orders" && request.meth == Get {
+            text = if broken {
+              "{\"orders\":[]}"
+            } else {
+              "{\"orders\":[{\"id\":9,\"status\":\"paid\"},{\"id\":10,\"status\":\"pending\"}]}"
+            }
           } else if request.path == "/ready" && request.meth == Get {
             connection.send_response(
               if broken {
@@ -295,6 +301,23 @@ async fn main {
       assert_true(!ready)
     }
     assert_eq(creations, 2)
+    for changed in [false, true] {
+      broken = changed
+      let listed = @shell.Cmd(moon, [
+        "run", "--target", target, "cmd/probe", "--", "examples/order-list.pact.json",
+        origin,
+      ]).output()
+      assert_eq(listed.exit_code(), if changed { 1 } else { 0 })
+      guard @json.parse(listed.stdout())
+        is [{ "errors": [], "mismatches": Array(diffs), .. }] else {
+        fail("list report: " + listed.stdout() + listed.stderr())
+      }
+      if changed {
+        assert_true(diffs is [{ "path": String("/body/orders"), .. }])
+      } else {
+        assert_true(diffs.is_empty())
+      }
+    }
     assert_eq(setups, cleanups)
     println(
       "HTTP/CLI integration passed: status-only responses, POST JSON, query encoding and state cleanup",

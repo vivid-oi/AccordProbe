@@ -106,12 +106,17 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   HTTP size and UTF-8 checks apply to all responses.
 - Literal matching: object expected members are required, extra members allowed
   for nonempty expected objects; an empty example requires an empty actual object;
-  arrays retain exact length/order; values must match. Type rules support only
+  literal arrays retain exact length and order. Type rules support
   exact scalar paths such as `$.field`, `$.orders[0].id`, or `$` for a scalar
   root (string, boolean, bounded integer), one rule, AND combination. Field names
   use ASCII letters/digits/underscore; indices are canonical nonnegative integers.
-  Paths are resolved against the example during compilation. Missing targets,
-  quoted names, composite type rules, wildcards and recursive paths are refused.
+  Paths are resolved against the example during compilation.
+- An array type rule repeats one scalar or nonempty flat record example and
+  may specify inclusive `min` and `max` bounds. Records require every example
+  field with its scalar type and allow extra fields. The optional terminal
+  `[*]` type rule requires a parent array rule. Nested templates, child
+  overrides and other wildcard paths are rejected. Each array permits up to
+  100,000 item or field comparisons. See [the order list](examples/order-list.pact.json).
 - JSON input at most 1M UTF-16 code units, nesting 32; duplicate decoded keys
   refused. Only integer numeric tokens of up to 15 digits are accepted, so
   conversion cannot round decimals, exponent notation or large integers silently.
@@ -138,8 +143,8 @@ CI runs portable tests/examples and actual Native tests, including live HTTP/CLI
 on Linux, macOS and Windows. The async adapter/CLI is intentionally excluded from
 Wasm-GC and JavaScript; the pure contract/session core supports both.
 
-Fourteen selected upstream Pact V3 response vectors match their original
-outcomes; one composite/wildcard vector is explicitly refused. Provenance,
+Sixteen selected upstream Pact V3 response vectors match their original
+outcomes. A wildcard case outside the supported profile is rejected. Provenance,
 adapter boundaries and offline regeneration are in [fixtures/pact-v3](fixtures/pact-v3/README.md).
 This selected suite does not establish full conformance.
 

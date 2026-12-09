@@ -6,7 +6,7 @@ pub suberror ContractError {
 ///|
 pub struct Contract {
   priv source : Json
-  priv matchers : Array[Map[String, Bool]]
+  priv matchers : Array[Map[String, BodyRule]]
   priv requests : Array[RequestExample]
 }
 
@@ -138,7 +138,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
     raise Invalid("requires 1..256 interactions")
   }
   let seen : Map[String, Bool] = Map([])
-  let compiled : Array[Map[String, Bool]] = []
+  let compiled : Array[Map[String, BodyRule]] = []
   let requests : Array[RequestExample] = []
   for item in items {
     let i = object(
@@ -241,20 +241,19 @@ fn compare(
   expected : Json,
   actual : Json,
   path : String,
-  matchers : Map[String, Bool],
+  matchers : Map[String, BodyRule],
   out : Array[Mismatch],
-) -> Unit {
-  if matchers.contains(path) {
-    let same = match (expected, actual) {
-      (String(_), String(_))
-      | (True | False, True | False)
-      | (Number(_), Number(_)) => true
-      _ => false
+) -> Unit raise ContractError {
+  match matchers.get(path) {
+    Some(ScalarType) => {
+      compare_typed_scalar(expected, actual, path, out)
+      return
     }
-    if !same {
-      out.push({ path, reason: "type differs", })
+    Some(ArrayType(min, max)) => {
+      compare_typed_array(expected, actual, path, min, max, out)
+      return
     }
-    return
+    None => ()
   }
   match (expected, actual) {
     (Object(e), Object(a)) => {
@@ -287,8 +286,8 @@ fn compare(
 }
 
 ///|
-/// Compare one actual response. Extra object members are allowed; arrays retain
-/// order and exact length. Numbers and unsupported semantics never silently pass.
+/// Compare one response. Literal arrays retain order and exact length. Typed
+/// arrays compare every element to the example and apply any length bounds.
 pub fn Contract::match_response(
   self : Contract,
   index : Int32,

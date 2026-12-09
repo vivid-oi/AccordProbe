@@ -31,7 +31,7 @@ test "selected upstream V3 body vectors use original expected outcomes" {
       } else {
       fail("unexpected upstream format: " + name)
     }
-    if name == "objects in array type matching.json" {
+    if name == "objects in array with type mismatching.json" {
       assert_true(
         (Some(response_contract(expected)) catch { _ => None }) is None,
       )
@@ -50,6 +50,6 @@ test "selected upstream V3 body vectors use original expected outcomes" {
     assert_eq(@accordprobe.compile(plan.encode()).encode(), plan.encode())
     supported += 1
   }
-  assert_eq(supported, 14)
+  assert_eq(supported, 16)
   assert_eq(refused, 1)
 }
