@@ -17,6 +17,7 @@ the supported input model for deterministic compile/encode/compile round trips.
 ```sh
 moon test --target wasm --deny-warn
 moon run --target wasm examples/demo
+moon run --target wasm examples/live -- moon wasm
 ```
 
 The portable example checks a provider response and demonstrates a broken field.
@@ -24,11 +25,54 @@ The on-disk `examples/order.pact.json` is an authored, standard-format test
 contract, not a production capture. Tests can call the library around real
 handler results without starting an HTTP server.
 
+`Session::new(contract)` offers an I/O-independent sequential lifecycle: inspect
+`action()`, perform `Setup`, `Send` or `Cleanup`, then `accept(Ack | Response |
+Failed)`. Setup follows declaration order; cleanup reverses it, including a failed
+setup that may have partially changed data. Invalid event kinds do not advance
+the session. Response/transport errors still lead to cleanup. Cleanup failure
+attempts the remaining cleanup and skips later interactions to avoid dirty state.
+Only `Done` permits a complete `report()`; `exit_code()` returns 0 for success,
+1 for mismatches, 2 for execution errors/incomplete work. Returned data is detached.
+
+## HTTP verification
+
+The `vivid-oi/accordprobe/http` package exposes async `verify(contract, origin,
+state_url?)` on Wasm and Native. The CLI reads a user-supplied Pact file and
+prints a JSON report to stdout; diagnostics go to stderr. Its process exit codes
+have the same 0/1/2 meanings. For an already running provider:
+
+```sh
+moon update
+moon run --target wasm cmd/probe -- examples/order.pact.json http://127.0.0.1:8080 http://127.0.0.1:8080/state
+```
+
+The state endpoint receives POST JSON
+`{"state":"order exists","params":{"id":7},"action":"setup"}` and later
+`action:"teardown"`. It must accept teardown after partially failed setup;
+any non-2xx response fails the hook. Contracts with states require an explicit
+hook URL before any network request. Stateless contracts need only the origin.
+Hooks execute against disposable test data controlled by the provider owner.
+
+`examples/live` starts a loopback server on an OS-assigned port and runs the real
+CLI as a child process against `examples/order.pact.json`. It checks passing and
+broken responses, malformed/oversized/invalid UTF-8 bodies, setup/cleanup failure,
+invalid files, and state cleanup. No external service/account is required. See
+[usage scenarios](docs/usage.md) for downstream integration.
+
+HTTP(S) origins have no path prefix, credentials, query or fragment; state URLs
+may include a path. No redirects/retries/authentication are added. Each exchange
+has a 5-second deadline and a 1 MB response-body limit, including hooks. Input
+files are bounded to 4 MB and strictly decoded as UTF-8 before contract validation.
+HTTP headers are handled by `moonbitlang/async`; TLS uses its default trust roots.
+Current integration tests exercise loopback HTTP, not external TLS servers.
+Process termination/cancellation cannot guarantee external-state cleanup.
+
 ## Implemented profile
 
 - Specification version exactly 3.0.0; 1..256 uniquely described GET interactions.
-- Origin-relative paths without query, fragment, backslash or control characters.
-- Required JSON response body, status 100..599 and optional application/json header.
+- Origin-relative paths without query, fragment, backslash, spaces or controls.
+- Required JSON response body, status 100..599 and optional application/json header
+  (compared exactly when present; absent headers impose no header assertion).
 - Literal matching: object expected members are required, extra members allowed
   for nonempty expected objects; an empty example requires an empty actual object;
   arrays retain exact length/order; values must match. Type rules support only
@@ -37,9 +81,10 @@ handler results without starting an HTTP server.
 - JSON input at most 1M UTF-16 code units, nesting 32; duplicate decoded keys
   refused. Only integer numeric tokens of up to 15 digits are accepted, so
   conversion cannot round decimals, exponent notation or large integers silently.
+  Negative zero is refused to avoid losing its sign during serialization.
   Unsupported numeric syntax is refused even in opaque metadata/state parameters.
-- Provider state names/parameters are retained for caller execution; compilation
-  alone does not set state or prove provider behavior. All unknown semantic
+- Up to 16 provider states per interaction, with object parameters. Compilation
+  alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
 
 No regex, decimal matching, generators, request headers/body/query, Broker,
@@ -55,8 +100,12 @@ Verified toolchain: compiler/core 0.10.19+bee578715, recognized `moon.mod` and
 Run `moon fmt --check`, `moon info`, `moon check --target all --deny-warn` and
 tests on each target; native execution requires a C compiler.
 
-Next complete capability: provider-state lifecycle and an HTTP verification CLI,
-followed by reference-engine differential coverage before expanding matcher scope.
+CI runs portable tests/examples and actual Native tests, including live HTTP/CLI,
+on Linux, macOS and Windows. The async adapter/CLI is intentionally excluded from
+Wasm-GC and JavaScript; the pure contract/session core supports both.
+
+Planned: official fixture/reference-engine differential coverage, then additional
+matching semantics as complete tested capabilities, followed by Broker integration.
 For full Pact interoperability today, use the official Pact verifier.
 
 Sources and precise licensing are recorded in [SOURCES.md](SOURCES.md).

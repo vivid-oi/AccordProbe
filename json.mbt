@@ -60,12 +60,13 @@ pub fn parse_json(source : String) -> Json raise ContractError {
           } else {
             token.length()
           }
-          if digits > 15 ||
+          if token == "-0" ||
+            digits > 15 ||
             token.contains(".") ||
             token.contains("e") ||
             token.contains("E") {
             raise Invalid(
-              "profile accepts only up to 15 decimal integer digits; decimal/exponent/large values unsupported",
+              "profile accepts only up to 15 decimal integer digits; negative zero/decimal/exponent/large values unsupported",
             )
           }
         } else {

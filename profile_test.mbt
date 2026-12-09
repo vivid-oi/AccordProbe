@@ -68,6 +68,7 @@ test "JSON rejects ambiguity malformed input precision loss and nesting budget" 
       "9007199254740993",
       "1.0000000000000001",
       "1e0",
+      "-0",
       String::from_array(Array::make(1000001, ' ')),
     ] {
     assert_true(
@@ -128,5 +129,48 @@ test "empty objects headers pointer escaping and repeated output" {
   assert_eq(
     escaped.match_response(0, 200, "", "{}"),
     escaped.match_response(0, 200, "", "{}"),
+  )
+}
+
+///|
+test "interaction and state budgets accept the boundary and reject overflow" {
+  let c = @accordprobe.compile(fixture())
+  guard @accordprobe.parse_json(c.encode()) is Object(root) else {
+    fail("root")
+  }
+  let items : Array[Json] = []
+  for i in 0..<256 {
+    guard c.interaction(0) is Object(item) else { fail("item") }
+    item["description"] = Json(i.to_string())
+    items.push(Json(item))
+  }
+  root["interactions"] = Json(items)
+  assert_eq(@accordprobe.compile(Json(root).stringify()).count(), 256)
+  guard c.interaction(0) is Object(extra) else { fail("item") }
+  extra["description"] = Json("overflow")
+  items.push(Json(extra))
+  root["interactions"] = Json(items)
+  assert_true(
+    (Some(@accordprobe.compile(Json(root).stringify())) catch { _ => None })
+    is None,
+  )
+  let states : Array[Json] = []
+  for i in 0..<16 {
+    states.push({ "name": i.to_string() })
+  }
+  extra["providerStates"] = Json(states)
+  root["interactions"] = Json([Json(extra)])
+  assert_eq(@accordprobe.compile(Json(root).stringify()).count(), 1)
+  states.push({ "name": "overflow" })
+  extra["providerStates"] = Json(states)
+  root["interactions"] = Json([Json(extra)])
+  assert_true(
+    (Some(@accordprobe.compile(Json(root).stringify())) catch { _ => None })
+    is None,
+  )
+  root["interactions"] = []
+  assert_true(
+    (Some(@accordprobe.compile(Json(root).stringify())) catch { _ => None })
+    is None,
   )
 }

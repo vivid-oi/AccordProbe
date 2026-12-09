@@ -1,0 +1,49 @@
+# Using AccordProbe
+
+AccordProbe verifies a restricted consumer-driven HTTP contract, not an OpenAPI
+schema or a full Pact implementation. Run `compile` first: unsupported inputs
+must be resolved explicitly, never stripped to obtain a passing report.
+
+## Consumer changes an order view
+
+The UI team supplies a V3 Pact with GET `/orders/7`, a literal `state` and a
+scalar `$.id` type matcher, as in `examples/order.pact.json`. The API team adds
+an `order exists` state hook that creates fixture order 7. CI runs the probe
+against the test provider and hook URLs. An integer ID change passes its type
+rule; returning a string or changing `state` fails with a JSON Pointer. Teardown
+runs in both cases. The CLI exit code gates the build.
+
+## Check a MoonBit handler without sockets
+
+A downstream test loads and compiles its contract, obtains each owned
+`interaction(index)`, invokes the handler using the request path, then passes
+its actual status, content type and serialized body to `match_response`.
+Assert the mismatch array is empty. Use `Session` instead when the test must
+coordinate multiple provider states: `Setup` calls local fixture code, `Send`
+invokes the handler, and `Cleanup` reverses fixture changes. Report exceptions
+as `Failed(message)` so cleanup is attempted. No HTTP dependency is needed.
+
+## Investigate a CI regression locally
+
+Check out the consumer's failing Pact file and start the provider with a local
+test database. Run `cmd/probe` with the provider origin and state endpoint.
+Inspect `mismatches` for status/body pointers and `errors` for setup, transport,
+response decoding or cleanup failures. A setup failure skips the GET but still
+tears down partially created state. A cleanup failure marks the run as an
+execution error and skips remaining interactions. Fix the provider or fixture,
+rerun, and require exit code 0. `examples/live` reproduces these paths offline
+using a local loopback server and the same CLI.
+
+## Custom adapters
+
+`Session` is sequential and mutable; drive one pending action at a time. Call
+`accept` exactly once per performed action. `Ack` is valid only for setup/cleanup;
+`Response(status, content_type, body)` only for send; `Failed` for either.
+An invalid event raises without changing the pending action. Cleanup completion
+is required before `report()` can succeed. Do not infer success from an empty
+partial report or an unexecuted compiled contract.
+
+Reports contain descriptions, mismatch paths/reasons and execution error text;
+they do not include full actual bodies. Very large aggregated reports can exceed
+the JSON export budget and are refused rather than truncated. Matchers/format
+extensions not listed in the README require the official Pact verifier today.

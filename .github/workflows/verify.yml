@@ -17,12 +17,15 @@ jobs:
         with:
           version: 0.10.19+bee578715
           core-version: 0.10.19+bee578715
+      - run: moon update
       - run: moon fmt --check
       - run: moon info
       - run: git diff --exit-code -- '*.mbti'
       - run: moon check --target ${{ matrix.target }} --deny-warn
       - run: moon test --target ${{ matrix.target }} --deny-warn
       - run: moon run --target ${{ matrix.target }} examples/demo
+      - run: moon run --target wasm examples/live -- moon wasm
+        if: matrix.target == 'wasm'
   native:
     strategy:
       matrix:
@@ -36,5 +39,7 @@ jobs:
         with:
           version: 0.10.19+bee578715
           core-version: 0.10.19+bee578715
+      - run: moon update
       - run: moon test --target native --deny-warn
       - run: moon run --target native examples/demo
+      - run: moon run --target native examples/live -- moon native

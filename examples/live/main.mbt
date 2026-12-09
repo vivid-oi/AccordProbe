@@ -1,0 +1,183 @@
+///|
+// Self-contained loopback integration: the probe reads the real on-disk Pact,
+// a separate CLI process talks to this server, and state is checked after exit.
+async fn main {
+  let args = @env.args()
+  let moon = if args.length() > 1 { args[1] } else { "moon" }
+  let target = if args.length() > 2 { args[2] } else { "wasm" }
+  let contract = @accordprobe.compile(
+    @fs.read_file("examples/order.pact.json").text(),
+  )
+  let server = @wire.Server::Server(@socket.Addr::parse("127.0.0.1:0"))
+  defer server.close()
+  let origin = "http://127.0.0.1:" + server.addr.port().to_string()
+  let mut ready = false
+  let mut broken = false
+  let mut malformed = false
+  let mut oversized = false
+  let mut invalid_utf8 = false
+  let mut fail_setup = false
+  let mut fail_cleanup = false
+  let mut setups = 0
+  let mut cleanups = 0
+  let mut requests = 0
+  @async.with_task_group(async fn(group) {
+    let task = group.spawn(async fn() {
+      server.run_forever(
+        async fn(request, body, connection) {
+          let mut code = 200
+          let mut text = "{}"
+          if request.path == "/state" && request.meth == Post {
+            let data = body.read_all().json()
+            guard data
+              is {
+                "state": String("order exists"),
+                "params": { "id": Number(7.0, ..), .. },
+                "action": String(action),
+                ..
+              } else {
+              fail("hook payload")
+            }
+            if action == "setup" {
+              ready = true
+              setups += 1
+              if fail_setup {
+                code = 500
+              }
+            } else if action == "teardown" {
+              ready = false
+              cleanups += 1
+              if fail_cleanup {
+                code = 500
+              }
+            } else {
+              fail("unexpected hook action")
+            }
+          } else if request.path == "/orders/7" && request.meth == Get {
+            requests += 1
+            if !ready {
+              code = 404
+            }
+            text = if oversized {
+              String::from_array(Array::make(1000001, 'x'))
+            } else if malformed {
+              "{"
+            } else if broken {
+              "{\"id\":\"7\",\"state\":\"paid\",\"tags\":[\"online\"]}"
+            } else {
+              "{\"id\":9,\"state\":\"paid\",\"tags\":[\"online\"]}"
+            }
+          } else {
+            code = 404
+          }
+          connection.send_response(
+            code,
+            "probe fixture",
+            extra_headers=Map([
+              (@wire.CaseInsensitiveString("content-type"), "application/json"),
+            ]),
+          )
+          if invalid_utf8 && request.path == "/orders/7" {
+            connection.write(b"\xff")
+          } else {
+            connection.write(text)
+          }
+          connection.end_response()
+        },
+        allow_failure=true,
+      )
+    })
+    defer task.cancel()
+    let before = requests
+    assert_true(
+      (Some(@runner.verify(contract, origin)) catch { _ => None }) is None,
+    )
+    assert_eq(requests, before)
+    let good = @runner.verify(contract, origin, state_url=origin + "/state")
+    assert_eq(good.exit_code(), 0)
+    assert_true(!ready)
+    broken = true
+    let bad = @runner.verify(contract, origin, state_url=origin + "/state")
+    assert_eq(bad.exit_code(), 1)
+    assert_true(!ready)
+    malformed = true
+    assert_eq(
+      @runner.verify(contract, origin, state_url=origin + "/state").exit_code(),
+      2,
+    )
+    malformed = false
+    oversized = true
+    assert_eq(
+      @runner.verify(contract, origin, state_url=origin + "/state").exit_code(),
+      2,
+    )
+    assert_true(!ready)
+    oversized = false
+    invalid_utf8 = true
+    assert_eq(
+      @runner.verify(contract, origin, state_url=origin + "/state").exit_code(),
+      2,
+    )
+    assert_true(!ready)
+    invalid_utf8 = false
+    fail_setup = true
+    let sent_before = requests
+    assert_eq(
+      @runner.verify(contract, origin, state_url=origin + "/state").exit_code(),
+      2,
+    )
+    assert_eq(requests, sent_before)
+    assert_true(!ready)
+    fail_setup = false
+    fail_cleanup = true
+    assert_eq(
+      @runner.verify(contract, origin, state_url=origin + "/state").exit_code(),
+      2,
+    )
+    fail_cleanup = false
+    for changed in [false, true] {
+      broken = changed
+      let output = @shell.Cmd(moon, [
+        "run",
+        "--target",
+        target,
+        "cmd/probe",
+        "--",
+        "examples/order.pact.json",
+        origin,
+        origin + "/state",
+      ]).output()
+      assert_eq(output.exit_code(), if changed { 1 } else { 0 })
+      guard @json.parse(output.stdout())
+        is [{ "errors": [], "mismatches": Array(diffs), .. }] else {
+        fail("CLI report: " + output.stdout() + output.stderr())
+      }
+      assert_eq(diffs.length(), if changed { 1 } else { 0 })
+      assert_true(!ready)
+    }
+    let dir = @fs.tmpdir(prefix="accordprobe-input-")
+    let invalid = dir + "/invalid.json"
+    defer {
+      @fs.remove(invalid[:])
+      @fs.rmdir(dir[:])
+    }
+    @fs.write_file(invalid[:], b"\xff")
+    let attempts = setups
+    let refused = @shell.Cmd(moon, [
+      "run",
+      "--target",
+      target,
+      "cmd/probe",
+      "--",
+      invalid,
+      origin,
+      origin + "/state",
+    ]).output()
+    assert_eq(refused.exit_code(), 2)
+    assert_eq(setups, attempts)
+    assert_eq(setups, cleanups)
+    println(
+      "HTTP/CLI integration passed: success, mismatch, malformed/oversized/invalid UTF-8 bodies, failed setup/cleanup, invalid file; all state attempts cleaned",
+    )
+  })
+}

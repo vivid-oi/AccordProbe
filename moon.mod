@@ -9,3 +9,7 @@ repository = "https://github.com/vivid-oi/AccordProbe"
 readme = "README.md"
 
 description = "Bounded Pact V3 HTTP JSON profile verification with explicit unsupported diagnostics"
+
+import {
+  "moonbitlang/async@0.22.5",
+}

@@ -17,6 +17,13 @@ pub suberror ContractError {
 }
 
 // Types and methods
+pub(all) enum Action {
+  Setup(String, @json.Json)
+  Send(String)
+  Cleanup(String, @json.Json)
+  Done
+}
+
 pub struct Contract {
   // private fields
 }
@@ -24,6 +31,12 @@ pub fn Contract::count(Self) -> Int32
 pub fn Contract::encode(Self) -> String
 pub fn Contract::interaction(Self, Int32) -> @json.Json raise ContractError
 pub fn Contract::match_response(Self, Int32, Int32, String, String) -> Array[Mismatch] raise ContractError
+
+pub(all) enum Event {
+  Ack
+  Response(Int32, String, String)
+  Failed(String)
+}
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Mismatch {
@@ -34,6 +47,15 @@ pub fn Mismatch::equal(Self, Self) -> Bool
 pub fn Mismatch::not_equal(Self, Self) -> Bool
 pub fn Mismatch::to_json(Self) -> @json.Json
 pub fn Mismatch::to_repr(Self) -> @debug.Repr
+
+pub struct Session {
+  // private fields
+}
+pub fn Session::accept(Self, Event) -> Unit raise ContractError
+pub fn Session::action(Self) -> Action
+pub fn Session::exit_code(Self) -> Int32
+pub fn Session::new(Contract) -> Self
+pub fn Session::report(Self) -> @json.Json raise ContractError
 
 // Type aliases
 

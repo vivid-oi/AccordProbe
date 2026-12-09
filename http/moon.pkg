@@ -1,0 +1,9 @@
+import {
+  "vivid-oi/accordprobe",
+  "moonbitlang/async",
+  "moonbitlang/async/http" @wire,
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/utf8",
+}
+
+supported_targets = "+wasm+native"

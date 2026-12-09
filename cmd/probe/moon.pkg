@@ -1,0 +1,14 @@
+import {
+  "vivid-oi/accordprobe",
+  "vivid-oi/accordprobe/http" @runner,
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "+wasm+native"
