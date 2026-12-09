@@ -7,11 +7,18 @@
   https://github.com/vivid-oi/MetricStitch/blob/245578ebca3f739add2bc87266150c64390fcd2c/json_input.mbt
   Root LICENSE reuses that project's standard Apache-2.0 license text.
 - Pact V3 format and response matching are behavioral references. No reference
-  implementation code or upstream test fixture is copied in this milestone.
+  implementation code is copied.
   https://github.com/pact-foundation/pact-specification (MIT)
   https://docs.pact.io/implementation_guides/rust/pact_matching
-- The narrowly implemented rules are not full conformance; upstream official
-  vectors/reference-engine differential validation remain planned.
+- Fourteen unmodified Pact V3 response JSON vectors are vendored under
+  `fixtures/pact-v3` from commit `c1aba5c7a168690e6742eff800e38f9aa1e74c3a`.
+  Thirteen are matched against their original expected outcomes; the remaining
+  composite/wildcard case must be refused. Generated `vectors_test.mbt` embeds
+  the same data with normalized line endings for portable tests. The MIT notice
+  from repository master `2746817263962c3c470e2f16157153eb78c299bd` is retained
+  alongside the files; see that directory's README for exact links and adapter
+  details. This selected suite is not full conformance; reference-engine
+  differential validation remains planned.
 - HTTP, timeout, filesystem and subprocess I/O use `moonbitlang/async` 0.22.5,
   Apache-2.0: https://github.com/moonbitlang/async . This dependency is not vendored.
   The CLI's target-specific process exit binding follows the existing

@@ -19,6 +19,12 @@ jobs:
           core-version: 0.10.19+bee578715
       - run: moon update
       - run: moon fmt --check
+      - run: moon run checks/import-vectors.mbtx
+        if: matrix.target == 'wasm'
+      - run: moon fmt
+        if: matrix.target == 'wasm'
+      - run: git diff --exit-code -- vectors_test.mbt
+        if: matrix.target == 'wasm'
       - run: moon info
       - run: git diff --exit-code -- '*.mbti'
       - run: moon check --target ${{ matrix.target }} --deny-warn

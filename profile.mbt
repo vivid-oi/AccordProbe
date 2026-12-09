@@ -6,6 +6,7 @@ pub suberror ContractError {
 ///|
 pub struct Contract {
   priv source : Json
+  priv matchers : Array[Map[String, Bool]]
 }
 
 ///|
@@ -136,6 +137,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
     raise Invalid("requires 1..256 interactions")
   }
   let seen : Map[String, Bool] = Map([])
+  let compiled : Array[Map[String, Bool]] = []
   for item in items {
     let i = object(
       item,
@@ -189,38 +191,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
     }
     let body = req(response, "body")
     body_numbers(body)
-    let matchers = rules(response)
-    if matchers.length() > 256 {
-      raise Invalid("too many matching rules")
-    }
-    for path, rule in matchers {
-      if !path.has_prefix("$.") ||
-        path[2:].is_empty() ||
-        path[2:]
-        .to_owned()
-        .to_array()
-        .any(c => {
-          !((c >= 'a' && c <= 'z') ||
-          (c >= 'A' && c <= 'Z') ||
-          (c >= '0' && c <= '9') ||
-          c == '_')
-        }) {
-        raise Invalid("only direct $.field matcher paths supported")
-      }
-      let group = object(rule, ["matchers", "combine"], "rule")
-      if group.get("combine").unwrap_or(Json("AND")) != Json("AND") {
-        raise Invalid("only AND supported")
-      }
-      guard req(group, "matchers") is [Object(m)] &&
-        m.length() == 1 &&
-        m.get("match") == Some(Json("type")) else {
-        raise Invalid("only a single type matcher supported")
-      }
-      guard body is Object(b) &&
-        b.get(path[2:].to_owned()) is Some(String(_) | True | False | Number(_)) else {
-        raise Invalid("type matcher must target a direct scalar example field")
-      }
-    }
+    compiled.push(compile_matchers(body, rules(response)))
     if i.get("providerStates") is Some(states) {
       guard states is Array(states) && states.length() <= 16 else {
         raise Invalid("providerStates must be a bounded array")
@@ -238,7 +209,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
       }
     }
   }
-  { source: value, }
+  { source: value, matchers: compiled, }
 }
 
 ///|
@@ -271,11 +242,10 @@ fn compare(
   expected : Json,
   actual : Json,
   path : String,
-  type_only : Bool,
-  matchers : Map[String, Json],
+  matchers : Map[String, Bool],
   out : Array[Mismatch],
 ) -> Unit {
-  if type_only {
+  if matchers.contains(path) {
     let same = match (expected, actual) {
       (String(_), String(_))
       | (True | False, True | False)
@@ -299,15 +269,7 @@ fn compare(
         match a.get(key) {
           None =>
             out.push({ path: next, reason: "required example field missing", })
-          Some(v) =>
-            compare(
-              e[key],
-              v,
-              next,
-              path == "/body" && matchers.contains("$." + key),
-              matchers,
-              out,
-            )
+          Some(v) => compare(e[key], v, next, matchers, out)
         }
       }
     }
@@ -317,7 +279,7 @@ fn compare(
       }
       for j, v in e {
         if a.get(j) is Some(av) {
-          compare(v, av, path + "/" + j.to_string(), false, matchers, out)
+          compare(v, av, path + "/" + j.to_string(), matchers, out)
         }
       }
     }
@@ -352,6 +314,6 @@ pub fn Contract::match_response(
       reason: "expected application/json",
     })
   }
-  compare(req(response, "body"), actual, "/body", false, rules(response), out)
+  compare(req(response, "body"), actual, "/body", self.matchers[index], out)
   out
 }

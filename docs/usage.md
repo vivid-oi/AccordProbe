@@ -34,6 +34,12 @@ execution error and skips remaining interactions. Fix the provider or fixture,
 rerun, and require exit code 0. `examples/live` reproduces these paths offline
 using a local loopback server and the same CLI.
 
+For nested response fields, a rule such as `$.orders[0].id` selects only that
+scalar. Sibling fields/array elements remain literal unless separately matched;
+array length and order remain exact. Unsupported wildcard/composite rules reject
+the whole contract. `moon test --target wasm --deny-warn` also runs the vendored
+upstream examples, including `matches with type.json` with nested scalar rules.
+
 ## Custom adapters
 
 `Session` is sequential and mutable; drive one pending action at a time. Call

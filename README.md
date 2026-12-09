@@ -76,8 +76,11 @@ Process termination/cancellation cannot guarantee external-state cleanup.
 - Literal matching: object expected members are required, extra members allowed
   for nonempty expected objects; an empty example requires an empty actual object;
   arrays retain exact length/order; values must match. Type rules support only
-  direct `$.field` scalar examples (string, boolean, bounded integer), one rule,
-  AND combination. Composite type rules and wildcard/nested paths are refused.
+  exact scalar paths such as `$.field`, `$.orders[0].id`, or `$` for a scalar
+  root (string, boolean, bounded integer), one rule, AND combination. Field names
+  use ASCII letters/digits/underscore; indices are canonical nonnegative integers.
+  Paths are resolved against the example during compilation. Missing targets,
+  quoted names, composite type rules, wildcards and recursive paths are refused.
 - JSON input at most 1M UTF-16 code units, nesting 32; duplicate decoded keys
   refused. Only integer numeric tokens of up to 15 digits are accepted, so
   conversion cannot round decimals, exponent notation or large integers silently.
@@ -104,7 +107,12 @@ CI runs portable tests/examples and actual Native tests, including live HTTP/CLI
 on Linux, macOS and Windows. The async adapter/CLI is intentionally excluded from
 Wasm-GC and JavaScript; the pure contract/session core supports both.
 
-Planned: official fixture/reference-engine differential coverage, then additional
+Thirteen selected upstream Pact V3 JSON response vectors match their original
+outcomes; one composite/wildcard vector is explicitly refused. Provenance,
+adapter boundaries and offline regeneration are in [fixtures/pact-v3](fixtures/pact-v3/README.md).
+This selected suite does not establish full conformance.
+
+Planned: reference-engine differential coverage, then additional
 matching semantics as complete tested capabilities, followed by Broker integration.
 For full Pact interoperability today, use the official Pact verifier.
 
