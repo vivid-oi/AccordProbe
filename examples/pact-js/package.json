@@ -1,0 +1,8 @@
+{
+  "name": "accordprobe-pact-js-example",
+  "private": true,
+  "devDependencies": {
+    "@pact-foundation/pact": "16.0.4",
+    "@pact-foundation/pact-cli": "19.0.1"
+  }
+}

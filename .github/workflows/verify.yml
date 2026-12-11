@@ -32,6 +32,23 @@ jobs:
       - run: moon run --target ${{ matrix.target }} examples/demo
       - run: moon run --target wasm examples/live -- moon wasm
         if: matrix.target == 'wasm'
+  pact-interoperability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: examples/pact-js/package-lock.json
+      - uses: hustcer/setup-moonbit@v1.22
+        with:
+          version: 0.10.19+bee578715
+          core-version: 0.10.19+bee578715
+      - run: moon update
+      - run: npm ci --prefix examples/pact-js
+      - run: moon run --target wasm examples/interoperability
   native:
     strategy:
       matrix:

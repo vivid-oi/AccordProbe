@@ -62,12 +62,8 @@ fn pointer(s : String) -> String {
 ///|
 fn check_numbers(value : Json) -> Unit raise ContractError {
   match value {
-    Number(n, ..) =>
-      if n.is_nan() || n.is_inf() || n.abs() > 9007199254740991.0 {
-        raise Invalid(
-          "numeric magnitude exceeds safe JSON profile; use decimal strings",
-        )
-      }
+    Number(_, repr=Some(token)) => ignore(exact_number(token))
+    Number(_, repr=None) => abort("number representation not retained")
     Array(a) =>
       for v in a {
         check_numbers(v)
@@ -75,26 +71,6 @@ fn check_numbers(value : Json) -> Unit raise ContractError {
     Object(o) =>
       for v in o.values() {
         check_numbers(v)
-      }
-    _ => ()
-  }
-}
-
-///|
-// parse_json admits exact bounded integers only, never rounded decimal tokens.
-fn body_numbers(value : Json) -> Unit raise ContractError {
-  match value {
-    Number(n, ..) =>
-      if n.floor() != n {
-        raise Invalid("nonintegral body number unsupported")
-      }
-    Array(a) =>
-      for v in a {
-        body_numbers(v)
-      }
-    Object(o) =>
-      for v in o.values() {
-        body_numbers(v)
       }
     _ => ()
   }
@@ -159,7 +135,9 @@ pub fn compile(source : String) -> Contract raise ContractError {
       ["status", "body", "headers", "matchingRules"],
       "response",
     )
-    guard req(response, "status") is Number(n, ..) &&
+    let status = req(response, "status")
+    guard status is Number(n, ..) &&
+      !is_decimal(status) &&
       n >= 100.0 &&
       n <= 599.0 &&
       n.floor() == n else {
@@ -168,10 +146,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
     response_media.push(compile_response_media(response.get("headers")))
     let body_rules = rules(response)
     match response.get("body") {
-      Some(body) => {
-        body_numbers(body)
-        compiled.push(compile_matchers(body, body_rules))
-      }
+      Some(body) => compiled.push(compile_matchers(body, body_rules))
       None => {
         if !body_rules.is_empty() {
           raise Invalid("response body matching rules require an example body")
@@ -249,6 +224,35 @@ fn compare(
       compare_typed_array(expected, actual, path, min, max, out)
       return
     }
+    Some(RegexText(regex)) => {
+      if actual is String(text) {
+        if text.length() > 65536 {
+          raise Invalid(path + ": regex input exceeds 65536 code units")
+        }
+        if regex.execute(text) is Some(_) {
+          return
+        }
+      }
+      out.push({ path, reason: "string does not match regex", })
+      return
+    }
+    Some(NumberType | IntegerType | DecimalType) as rule => {
+      let matched = actual is Number(_) &&
+        (match rule {
+          Some(IntegerType) => !is_decimal(actual)
+          Some(DecimalType) => is_decimal(actual)
+          _ => true
+        })
+      if !matched {
+        let wanted = match rule {
+          Some(IntegerType) => "integer"
+          Some(DecimalType) => "decimal"
+          _ => "number"
+        }
+        out.push({ path, reason: "expected JSON " + wanted, })
+      }
+      return
+    }
     None => ()
   }
   match (expected, actual) {
@@ -277,6 +281,10 @@ fn compare(
         }
       }
     }
+    (Number(_, repr=Some(a)), Number(_, repr=Some(b))) =>
+      if !equal_numeric_literals(a, b) {
+        out.push({ path, reason: "numeric value or type differs", })
+      }
     _ => if expected != actual { out.push({ path, reason: "value differs", }) }
   }
 }
@@ -317,7 +325,6 @@ pub fn Contract::match_response(
       })
     } else {
       let actual = parse_json(body)
-      body_numbers(actual)
       compare(expected, actual, "/body", self.matchers[index], out)
     }
   }

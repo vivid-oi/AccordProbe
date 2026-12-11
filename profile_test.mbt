@@ -47,7 +47,7 @@ test "unsupported semantics reject the complete contract and permit recovery" {
       ("$.id", "$.*"),
       ("\"path\":", "\"query\":\"x=1\",\"path\":"),
       ("\"status\":200", "\"status\":200,\"generators\":{}"),
-      ("\"id\":7", "\"id\":7.5"),
+      ("\"status\":200", "\"status\":200.0"),
     ] {
     assert_true(
       (Some(@accordprobe.compile(fixture().replace_all(old~, new~))) catch {
@@ -66,8 +66,8 @@ test "JSON rejects ambiguity malformed input precision loss and nesting budget" 
       "{",
       "{\"a\":1,\"\\u0061\":2}",
       "9007199254740993",
-      "1.0000000000000001",
-      "1e0",
+      "1e129",
+      "1e-129",
       "-0",
       String::from_array(Array::make(1000001, ' ')),
     ] {

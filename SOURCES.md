@@ -2,10 +2,15 @@
 
 - Implementation and synthetic test contracts are authored for this project,
   Apache-2.0. No production adoption or production capture is claimed.
-- `json.mbt` adapts the duplicate-key scanner from MetricStitch commit
+- Earlier versions of `json.mbt` adapted the duplicate-key scanner from MetricStitch commit
   `245578ebca3f739add2bc87266150c64390fcd2c`, Apache-2.0.
   https://github.com/vivid-oi/MetricStitch/blob/245578ebca3f739add2bc87266150c64390fcd2c/json_input.mbt
   Root LICENSE reuses that project's standard Apache-2.0 license text.
+- JSON token preservation and duplicate-key rejection use MoonBit core JSON.
+  String regex matching uses the MoonBit core regex engine (Apache-2.0).
+  AccordProbe's decimal normalization and regex profile adapter are authored here.
+  [MoonBit regex documentation](https://github.com/moonbitlang/lexmatch_spec)
+  · [Pact matching guide](https://docs.pact.io/implementation_guides/rust/pact_matching#supported-matchers)
 - Pact V3 format and response matching are behavioral references. No reference
   implementation code is copied.
   https://github.com/pact-foundation/pact-specification (MIT)
@@ -17,8 +22,13 @@
   the same data with normalized line endings for portable tests. The MIT notice
   from repository master `2746817263962c3c470e2f16157153eb78c299bd` is retained
   alongside the files; see that directory's README for exact links and adapter
-  details. This selected suite is not full conformance; reference-engine
-  differential validation remains planned.
+  details. This selected suite does not establish full conformance.
+- The interoperability example uses [Pact JS](https://github.com/pact-foundation/pact-js)
+  16.0.4 and the official [Pact CLI](https://github.com/pact-foundation/pact-cli)
+  npm package 19.0.1 (both MIT) as test dependencies. The MoonBit provider,
+  consumer example and differential cases are authored for this project.
+  See [the example](examples/interoperability/README.md) for exact version
+  and comparison scope.
 - HTTP, timeout, filesystem and subprocess I/O use `moonbitlang/async` 0.22.5,
   Apache-2.0: https://github.com/moonbitlang/async . This dependency is not vendored.
   The CLI's target-specific process exit binding follows the existing

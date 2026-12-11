@@ -74,6 +74,10 @@ fn resolve_target(
 priv enum BodyRule {
   ScalarType
   ArrayType(Int32, Int32?)
+  RegexText(@string.Regex)
+  NumberType
+  IntegerType
+  DecimalType
 }
 
 ///|
@@ -82,19 +86,15 @@ fn typed_scalar(value : Json) -> Bool {
 }
 
 ///|
-fn type_rule_fields(rule : Json) -> Map[String, Json] raise ContractError {
+fn rule_fields(rule : Json) -> Json raise ContractError {
   let group = object(rule, ["matchers", "combine"], "rule")
   if group.get("combine").unwrap_or(Json("AND")) != Json("AND") {
     raise Invalid("only AND supported")
   }
   guard req(group, "matchers") is [m] else {
-    raise Invalid("expected one type matcher")
+    raise Invalid("expected one matcher")
   }
-  let fields = object(m, ["match", "min", "max"], "matcher")
-  if fields.get("match") != Some(Json("type")) {
-    raise Invalid("only type matchers supported")
-  }
-  fields
+  m
 }
 
 ///|
@@ -104,8 +104,10 @@ fn array_bound(
 ) -> Int32? raise ContractError {
   match fields.get(key) {
     None => None
-    Some(Number(n, ..)) if n >= 0.0 && n <= 1000000.0 && n.floor() == n =>
-      Some(n.to_int())
+    Some(Number(n, ..) as value) if !is_decimal(value) &&
+      n >= 0.0 &&
+      n <= 1000000.0 &&
+      n.floor() == n => Some(n.to_int())
     _ => raise Invalid("array " + key + " must be an integer in 0..1000000")
   }
 }
@@ -130,7 +132,38 @@ fn compile_matchers(
   let compiled : Map[String, BodyRule] = Map([])
   let element_rules : Array[(String, String)] = []
   for path, rule in matchers {
-    let fields = type_rule_fields(rule)
+    let raw = rule_fields(rule)
+    guard raw is { "match": String(kind), .. } else {
+      raise Invalid(path + ": matcher requires a match kind")
+    }
+    if kind != "type" {
+      let (location, target) = resolve_target(body, path)
+      match kind {
+        "regex" => {
+          let fields = object(raw, ["match", "regex"], path)
+          guard target is String(_) else {
+            raise Invalid(path + ": regex requires a string example")
+          }
+          compiled[location] = RegexText(
+            compile_pact_regex(string(req(fields, "regex")), path),
+          )
+        }
+        "integer" | "decimal" | "number" => {
+          ignore(object(raw, ["match"], path))
+          guard target is Number(_) else {
+            raise Invalid(path + ": numeric matcher requires a number example")
+          }
+          compiled[location] = match kind {
+            "integer" => IntegerType
+            "decimal" => DecimalType
+            _ => NumberType
+          }
+        }
+        _ => raise Invalid(path + ": unsupported matcher " + kind)
+      }
+      continue
+    }
+    let fields = object(raw, ["match", "min", "max"], path)
     let min = array_bound(fields, "min")
     let max = array_bound(fields, "max")
     if path.has_suffix("[*]") {

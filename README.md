@@ -143,7 +143,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   for nonempty expected objects; an empty example requires an empty actual object;
   literal arrays retain exact length and order. Type rules support
   exact scalar paths such as `$.field`, `$.orders[0].id`, or `$` for a scalar
-  root (string, boolean, bounded integer), one rule, AND combination. Field names
+  root (string, boolean or number), one rule, AND combination. Field names
   use ASCII letters/digits/underscore; indices are canonical nonnegative integers.
   Paths are resolved against the example during compilation.
 - An array type rule repeats one scalar or nonempty flat record example and
@@ -152,16 +152,25 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   `[*]` type rule requires a parent array rule. Nested templates, child
   overrides and other wildcard paths are rejected. Each array permits up to
   100,000 item or field comparisons. See [the order list](examples/order-list.pact.json).
-- JSON input at most 1M UTF-16 code units, nesting 32; duplicate decoded keys
-  refused. Only integer numeric tokens of up to 15 digits are accepted, so
-  conversion cannot round decimals, exponent notation or large integers silently.
-  Negative zero is refused to avoid losing its sign during serialization.
-  Unsupported numeric syntax is refused even in opaque metadata/state parameters.
+- Exact-path `integer`, `decimal` and `number` body rules distinguish JSON
+  integers, fractional or exponent tokens, and either numeric form. Numeric
+  literals compare exact decimal values within the same token kind. Original
+  tokens survive contract encoding, POST serialization, and state parameters.
+  JSON input allows 1M UTF-16 code units and nesting 32. Duplicate decoded keys
+  are rejected. Plain integers retain the 15-digit limit and reject `-0`.
+  Numbers have a 128-character token limit and explicit exponents are bounded
+  to ±128. HTTP status and array bounds require integer tokens.
+- Exact-path regex matching currently applies to JSON strings with a string
+  example. Patterns use search semantics unless anchored and support common
+  literals, ranges, groups, alternatives and bounded repetitions such as
+  `^ORD-[0-9]{3}$`. Dot excludes line feed. Shorthand classes such as `\d`,
+  lookaround, backreferences, flags and counted group repetition are rejected
+  at compilation. Patterns are limited to 512 code units and inputs to 65,536.
 - Up to 16 provider states per interaction, with object parameters. Compilation
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
 
-No regex, decimal matching, generators, request matching rules, Broker,
+No generators, request matching rules, Broker,
 messages, plugins, XML or multipart support. Unsupported input raises
 `ContractError`; it is never treated as a passing check. Invalid actual JSON
 also raises instead of yielding an empty mismatch report. Source plans are
@@ -183,8 +192,22 @@ outcomes. A wildcard case outside the supported profile is rejected. Provenance,
 adapter boundaries and offline regeneration are in [fixtures/pact-v3](fixtures/pact-v3/README.md).
 This selected suite does not establish full conformance.
 
-Planned: reference-engine differential coverage, then additional
-matching semantics as complete tested capabilities, followed by Broker integration.
+The [interoperability suite](examples/interoperability/README.md) verifies an
+unaltered Pact JS V3 contract against a live MoonBit provider, checks a deliberate
+regression, and compares matched and mismatched cases with a pinned official
+Pact Verifier in CI. It records the exact expected outcomes for the known
+charset parameter case difference.
+
+## Final delivery target
+
+The final delivery target is **complete Pact V3 provider-verification
+compatibility**, covering both HTTP request/response interactions and
+asynchronous message interactions. The implemented profile above describes
+the current milestone. The remaining work includes expanding regex dialect
+and scalar coercion coverage, the full V3 rule set and generators, and message
+verification. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
+the baseline, milestones, and release acceptance criteria.
+
 For full Pact interoperability today, use the official Pact verifier.
 
 Sources and precise licensing are recorded in [SOURCES.md](SOURCES.md).
