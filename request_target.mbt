@@ -41,50 +41,64 @@ fn percent_encode(value : String) -> String raise ContractError {
 }
 
 ///|
-fn compile_target(request : Map[String, Json]) -> String raise ContractError {
-  let path = string(req(request, "path"))
+fn compile_target(
+  request : Map[String, Json],
+  base : String,
+) -> String raise ContractError {
+  let path = required_string(request, "path", base)
   if !path.has_prefix("/") ||
     path.has_prefix("//") ||
     path.contains("?") ||
     path.contains("#") ||
     path.to_array().any(c => c <= ' ' || c == '\u007f' || c == '\\') {
     raise Invalid(
-      "expected origin-relative path without query/fragment/control characters",
+      base +
+      "/path: expected origin-relative path without query/fragment/control characters",
     )
   }
   // Paths are retained verbatim. Query values alone are percent-encoded.
   let query = request.get("query").unwrap_or(Json::empty_object())
   guard query is Object(params) else {
-    raise Invalid("request/query must be an object of string arrays")
+    raise Invalid(base + "/query: expected an object of string arrays")
   }
   let keys = params.keys().collect()
   keys.sort_by((a, b) => a.lexical_compare(b))
   let mut target = path
   let mut pairs = 0
   for key in keys {
+    let field = base + "/query/" + pointer(key)
     guard params[key] is Array(values) && !values.is_empty() else {
       raise Invalid(
-        "query values must be nonempty string arrays; bare/null parameters unsupported",
+        field +
+        ": query values must be nonempty string arrays; bare/null parameters unsupported",
       )
     }
-    let encoded_key = percent_encode(key)
-    for value in values {
+    let encoded_key = percent_encode(key) catch {
+      Invalid(reason) => raise Invalid(field + ": " + reason)
+    }
+    for index, value in values {
+      let at = field + "/" + index.to_string()
       guard value is String(text) else {
-        raise Invalid("query values must be strings; no coercion is performed")
+        raise Invalid(
+          at + ": query values must be strings; no coercion is performed",
+        )
       }
       pairs += 1
       if pairs > 256 {
-        raise Invalid("query exceeds 256 name/value pairs")
+        raise Invalid(at + ": query exceeds 256 name/value pairs")
       }
       let separator = if pairs == 1 { "?" } else { "&" }
-      target += separator + encoded_key + "=" + percent_encode(text)
+      let encoded = percent_encode(text) catch {
+        Invalid(reason) => raise Invalid(at + ": " + reason)
+      }
+      target += separator + encoded_key + "=" + encoded
       if target.length() > 8192 {
-        raise Invalid("request target exceeds 8192 code units")
+        raise Invalid(at + ": request target exceeds 8192 code units")
       }
     }
   }
   if target.length() > 8192 {
-    raise Invalid("request target exceeds 8192 code units")
+    raise Invalid(base + "/path: request target exceeds 8192 code units")
   }
   target
 }

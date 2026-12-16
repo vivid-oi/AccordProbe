@@ -52,7 +52,10 @@ library can get the same JSON with `Contract::summary()`.
 moon run --target wasm cmd/probe -- --inspect examples/create-order.pact.json
 ```
 
-Inspection exits with 0 on success or 2 for invalid input.
+Inspection exits with 0 on success or 2 for invalid input. Contract validation
+uses zero-based JSON Pointer paths such as `/interactions/2/response/status`.
+Indices refer to the full input before selection. Syntax errors use parser
+locations and nesting errors include the zero-based UTF-16 offset.
 
 To reproduce a failure in a contract with several interactions, pass
 `--interaction DESCRIPTION` after the provider origin and any state URL.
@@ -116,7 +119,9 @@ Process termination/cancellation cannot guarantee external-state cleanup.
 - Specification version exactly 3.0.0, with 1..256 uniquely described GET or POST interactions.
 - POST requires a JSON object or array. The verifier sends it with
   `Content-Type: application/json`. The Pact may omit that header or specify it as
-  a string or a single-element string array. Other request headers, scalar POST
+  a string or a single-element string array. Field names and the bare JSON
+  media type are case insensitive. Duplicate names differing only in case
+  and request media type parameters are rejected. Other request headers, scalar POST
   bodies and GET bodies are outside the profile.
 - Origin-relative paths without query, fragment, backslash, spaces or controls.
 - Optional V3 `request.query` objects map names to nonempty arrays of strings.
@@ -156,7 +161,9 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   integers, fractional or exponent tokens, and either numeric form. Numeric
   literals compare exact decimal values within the same token kind. Original
   tokens survive contract encoding, POST serialization, and state parameters.
-  JSON input allows 1M UTF-16 code units and nesting 32. Duplicate decoded keys
+  JSON input allows 1M UTF-16 code units and at most 32 nested objects or
+  arrays, counting the root container and empty containers. The same limit
+  covers opaque metadata and extra fields in parsed responses. Duplicate decoded keys
   are rejected. Plain integers retain the 15-digit limit and reject `-0`.
   Numbers have a 128-character token limit and explicit exponents are bounded
   to ±128. HTTP status and array bounds require integer tokens.
@@ -180,6 +187,8 @@ immutable and returned JSON is detached. No performance advantage is claimed.
 
 Verified toolchain: compiler/core 0.10.19+bee578715, recognized `moon.mod` and
 `moon.pkg` format. Pure core targets Wasm, Wasm-GC, JavaScript and Native.
+CI also runs the Wasm verification and live CLI tests with compiler/core
+1.0.0-rc2+ca74ebe6d to detect changes in parser behavior.
 Run `moon fmt --check`, `moon info`, `moon check --target all --deny-warn` and
 tests on each target; native execution requires a C compiler.
 

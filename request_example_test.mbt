@@ -44,8 +44,52 @@ test "POST exposes a reproducible target and complete structured body" {
 }
 
 ///|
+test "POST header names are case insensitive and survive round trips" {
+  for
+    key in [
+      "Content-Type", "content-type", "Content-type", "CONTENT-TYPE", "cOnTeNt-TyPe",
+    ] {
+    for value in [Json("application/json"), Json([Json("Application/JSON")])] {
+      let headers : Map[String, Json] = Map([(key, value)])
+      let plan = with_request({
+        "method": "POST",
+        "path": "/orders",
+        "headers": Json(headers),
+        "body": { "id": 7 },
+      })
+      let copy = @accordprobe.compile(plan.encode())
+      assert_eq(copy.encode(), plan.encode())
+      guard copy.interaction(0)
+        is { "request": { "headers": Object(saved), .. }, .. } else {
+        fail("headers")
+      }
+      assert_eq(saved[key], value)
+      assert_true(
+        @accordprobe.Session::new(copy).action()
+        is PostJson("/orders", "{\"id\":7}"),
+      )
+    }
+  }
+}
+
+///|
 test "POST rejects unsupported bodies headers and rules before exposing an action" {
   let unsupported : Array[Json] = [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "body": {},
+      "headers": {
+        "CONTENT-TYPE": "application/json",
+        "Content-type": "application/json",
+      },
+    },
+    {
+      "method": "POST",
+      "path": "/orders",
+      "body": {},
+      "headers": { "CONTENT-TYPE": "application/json; charset=utf-8" },
+    },
     { "method": "POST", "path": "/orders" },
     { "method": "POST", "path": "/orders", "body": null },
     { "method": "POST", "path": "/orders", "body": "{}" },

@@ -36,21 +36,33 @@ fn object(
   guard value is Object(obj) else { raise Invalid(path + ": expected object") }
   for key in obj.keys() {
     if !allowed.contains(key) {
-      raise Invalid(path + "/" + key + ": unsupported field")
+      raise Invalid(path + "/" + pointer(key) + ": unsupported field")
     }
   }
   obj
 }
 
 ///|
-fn req(obj : Map[String, Json], key : String) -> Json raise ContractError {
-  guard obj.get(key) is Some(v) else { raise Invalid("missing " + key) }
+fn req(
+  obj : Map[String, Json],
+  key : String,
+  path : String,
+) -> Json raise ContractError {
+  guard obj.get(key) is Some(v) else {
+    raise Invalid(path + "/" + key + ": missing required field")
+  }
   v
 }
 
 ///|
-fn string(value : Json) -> String raise ContractError {
-  guard value is String(s) else { raise Invalid("expected string") }
+fn required_string(
+  obj : Map[String, Json],
+  key : String,
+  path : String,
+) -> String raise ContractError {
+  guard req(obj, key, path) is String(s) else {
+    raise Invalid(path + "/" + key + ": expected string")
+  }
   s
 }
 
@@ -62,29 +74,39 @@ fn pointer(s : String) -> String {
 ///|
 fn check_numbers(value : Json) -> Unit raise ContractError {
   match value {
-    Number(_, repr=Some(token)) => ignore(exact_number(token))
+    Number(_, repr=Some(token)) =>
+      ignore(exact_number(token)) catch {
+        Invalid(reason) => raise Invalid(": " + reason)
+      }
     Number(_, repr=None) => abort("number representation not retained")
     Array(a) =>
-      for v in a {
-        check_numbers(v)
+      for index, v in a {
+        check_numbers(v) catch {
+          Invalid(reason) => raise Invalid("/" + index.to_string() + reason)
+        }
       }
     Object(o) =>
-      for v in o.values() {
-        check_numbers(v)
+      for key, v in o {
+        check_numbers(v) catch {
+          Invalid(reason) => raise Invalid("/" + pointer(key) + reason)
+        }
       }
     _ => ()
   }
 }
 
 ///|
-fn rules(response : Map[String, Json]) -> Map[String, Json] raise ContractError {
+fn rules(
+  response : Map[String, Json],
+  path : String,
+) -> Map[String, Json] raise ContractError {
   let root = object(
     response.get("matchingRules").unwrap_or(Json::empty_object()),
     ["body"],
-    "matchingRules",
+    path,
   )
   guard root.get("body").unwrap_or(Json::empty_object()) is Object(body) else {
-    raise Invalid("matchingRules/body: expected object")
+    raise Invalid(path + "/body: expected object")
   }
   body
 }
@@ -100,72 +122,93 @@ pub fn compile(source : String) -> Contract raise ContractError {
     "",
   )
   for key in ["consumer", "provider"] {
-    let party = object(req(root, key), ["name"], key)
-    if string(req(party, "name")).is_empty() {
-      raise Invalid("empty party name")
+    let party = object(req(root, key, ""), ["name"], "/" + key)
+    if required_string(party, "name", "/" + key).is_empty() {
+      raise Invalid("/" + key + "/name: empty party name")
     }
   }
-  guard req(root, "metadata")
+  guard req(root, "metadata", "")
     is { "pactSpecification": { "version": String("3.0.0"), .. }, .. } else {
-    raise Invalid("requires Pact specification 3.0.0")
+    raise Invalid(
+      "/metadata/pactSpecification/version: requires Pact specification 3.0.0",
+    )
   }
-  guard req(root, "interactions") is Array(items) &&
+  guard req(root, "interactions", "") is Array(items) &&
     !items.is_empty() &&
     items.length() <= 256 else {
-    raise Invalid("requires 1..256 interactions")
+    raise Invalid("/interactions: requires 1..256 interactions")
   }
   let seen : Map[String, Bool] = Map([])
   let compiled : Array[Map[String, BodyRule]] = []
   let requests : Array[RequestExample] = []
   let response_media : Array[JsonMedia?] = []
-  for item in items {
+  for index, item in items {
+    let base = "/interactions/" + index.to_string()
     let i = object(
       item,
       ["description", "request", "response", "providerStates"],
-      "interaction",
+      base,
     )
-    let name = string(req(i, "description"))
+    let name = required_string(i, "description", base)
     if name.is_empty() || seen.contains(name) {
-      raise Invalid("empty/duplicate interaction description")
+      raise Invalid(
+        base +
+        "/description: expected a nonempty, unique interaction description",
+      )
     }
     seen[name] = true
-    requests.push(compile_request(req(i, "request")))
+    requests.push(compile_request(req(i, "request", base), base + "/request"))
+    let response_path = base + "/response"
     let response = object(
-      req(i, "response"),
+      req(i, "response", base),
       ["status", "body", "headers", "matchingRules"],
-      "response",
+      response_path,
     )
-    let status = req(response, "status")
+    let status = req(response, "status", response_path)
     guard status is Number(n, ..) &&
       !is_decimal(status) &&
       n >= 100.0 &&
       n <= 599.0 &&
       n.floor() == n else {
-      raise Invalid("invalid response status")
+      raise Invalid(
+        response_path + "/status: expected an integer from 100 to 599",
+      )
     }
-    response_media.push(compile_response_media(response.get("headers")))
-    let body_rules = rules(response)
+    response_media.push(
+      compile_response_media(
+        response.get("headers"),
+        response_path + "/headers",
+      ),
+    )
+    let rule_path = response_path + "/matchingRules"
+    let body_rules = rules(response, rule_path)
     match response.get("body") {
-      Some(body) => compiled.push(compile_matchers(body, body_rules))
+      Some(body) =>
+        compiled.push(compile_matchers(body, body_rules, rule_path + "/body"))
       None => {
         if !body_rules.is_empty() {
-          raise Invalid("response body matching rules require an example body")
+          raise Invalid(
+            response_path + "/body: matching rules require an example body",
+          )
         }
         compiled.push(Map([]))
       }
     }
     if i.get("providerStates") is Some(states) {
       guard states is Array(states) && states.length() <= 16 else {
-        raise Invalid("providerStates must be a bounded array")
+        raise Invalid(
+          base + "/providerStates: expected an array of at most 16 states",
+        )
       }
-      for state in states {
-        let s = object(state, ["name", "params"], "providerState")
-        if string(req(s, "name")).is_empty() {
-          raise Invalid("empty provider state")
+      for state_index, state in states {
+        let state_path = base + "/providerStates/" + state_index.to_string()
+        let s = object(state, ["name", "params"], state_path)
+        if required_string(s, "name", state_path).is_empty() {
+          raise Invalid(state_path + "/name: empty provider state")
         }
         if s.get("params") is Some(p) {
           guard p is Object(_) else {
-            raise Invalid("state params must be object")
+            raise Invalid(state_path + "/params: expected object")
           }
         }
       }
@@ -303,7 +346,7 @@ pub fn Contract::match_response(
     abort("compiled")
   }
   let out : Array[Mismatch] = []
-  if req(response, "status") != Json(status) {
+  if response["status"] != Json(status) {
     out.push({ path: "/status", reason: "status differs", })
   }
   if self.response_media[index] is Some(expected) &&
@@ -324,7 +367,10 @@ pub fn Contract::match_response(
         reason: "expected JSON body, received no content",
       })
     } else {
-      let actual = parse_json(body)
+      let actual = parse_json(body) catch {
+        Invalid(reason) =>
+          raise Invalid("/interactions/\{index}/response/body: " + reason)
+      }
       compare(expected, actual, "/body", self.matchers[index], out)
     }
   }

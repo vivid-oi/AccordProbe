@@ -33,32 +33,45 @@ fn parse_json_media(value : String) -> JsonMedia? {
 }
 
 ///|
-fn compile_response_media(headers : Json?) -> JsonMedia? raise ContractError {
+fn content_type_header(
+  headers : Json?,
+  path : String,
+) -> (String, String)? raise ContractError {
   guard headers is Some(headers) else { return None }
   guard headers is Object(fields) else {
-    raise Invalid("response/headers: expected object")
+    raise Invalid(path + ": expected object")
   }
-  let mut media = None
+  let mut raw = None
   for key, value in fields {
+    let field = path + "/" + pointer(key)
     if key.to_lower() != "content-type" {
-      raise Invalid("response/headers/" + key + ": unsupported field")
+      raise Invalid(field + ": unsupported header")
     }
-    if media is Some(_) {
-      raise Invalid("response/headers: duplicate Content-Type")
+    if raw is Some(_) {
+      raise Invalid(field + ": duplicate Content-Type")
     }
-    let raw = match value {
-      String(text) | [String(text)] => text
-      _ =>
-        raise Invalid("response/headers/Content-Type: expected a single value")
+    raw = match value {
+      String(text) | [String(text)] => Some((field, text))
+      _ => raise Invalid(field + ": expected a single string value")
     }
-    guard parse_json_media(raw) is Some(parsed) else {
-      raise Invalid(
-        "response/headers/Content-Type: expected application/json with optional UTF-8 charset",
-      )
-    }
-    media = Some(parsed)
   }
-  media
+  raw
+}
+
+///|
+fn compile_response_media(
+  headers : Json?,
+  path : String,
+) -> JsonMedia? raise ContractError {
+  guard content_type_header(headers, path) is Some((field, raw)) else {
+    return None
+  }
+  guard parse_json_media(raw) is Some(parsed) else {
+    raise Invalid(
+      field + ": expected application/json with optional UTF-8 charset",
+    )
+  }
+  Some(parsed)
 }
 
 ///|

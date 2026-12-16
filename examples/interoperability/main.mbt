@@ -362,18 +362,14 @@ async fn main {
   let generated = dir + "/pact-js-orders-ui-moonbit-orders-api.json"
   let scratch = dir + "/differential.json"
   let reference_report = dir + "/reference-report.json"
-  defer {
-    if @fs.exists(generated[:]) {
-      @fs.remove(generated[:])
-    }
-    if @fs.exists(scratch[:]) {
-      @fs.remove(scratch[:])
-    }
-    if @fs.exists(reference_report[:]) {
-      @fs.remove(reference_report[:])
+  defer @async.protect_from_cancel(async fn() {
+    for file in [generated, scratch, reference_report] {
+      if @fs.exists(file[:]) {
+        @fs.remove(file[:])
+      }
     }
     @fs.rmdir(dir[:])
-  }
+  })
   let consumer = @shell.Cmd(
     node,
     ["--test", "examples/pact-js/consumer.test.cjs"],

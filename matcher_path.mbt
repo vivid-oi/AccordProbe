@@ -86,13 +86,13 @@ fn typed_scalar(value : Json) -> Bool {
 }
 
 ///|
-fn rule_fields(rule : Json) -> Json raise ContractError {
-  let group = object(rule, ["matchers", "combine"], "rule")
+fn rule_fields(rule : Json, path : String) -> Json raise ContractError {
+  let group = object(rule, ["matchers", "combine"], path)
   if group.get("combine").unwrap_or(Json("AND")) != Json("AND") {
-    raise Invalid("only AND supported")
+    raise Invalid(path + "/combine: only AND supported")
   }
-  guard req(group, "matchers") is [m] else {
-    raise Invalid("expected one matcher")
+  guard req(group, "matchers", path) is [m] else {
+    raise Invalid(path + "/matchers: expected one matcher")
   }
   m
 }
@@ -101,6 +101,7 @@ fn rule_fields(rule : Json) -> Json raise ContractError {
 fn array_bound(
   fields : Map[String, Json],
   key : String,
+  path : String,
 ) -> Int32? raise ContractError {
   match fields.get(key) {
     None => None
@@ -108,7 +109,7 @@ fn array_bound(
       n >= 0.0 &&
       n <= 1000000.0 &&
       n.floor() == n => Some(n.to_int())
-    _ => raise Invalid("array " + key + " must be an integer in 0..1000000")
+    _ => raise Invalid(path + "/" + key + ": expected an integer in 0..1000000")
   }
 }
 
@@ -125,33 +126,47 @@ fn array_type_example(value : Json) -> Bool {
 fn compile_matchers(
   body : Json,
   matchers : Map[String, Json],
+  base : String,
 ) -> Map[String, BodyRule] raise ContractError {
   if matchers.length() > 256 {
-    raise Invalid("too many matching rules")
+    raise Invalid(base + ": expected at most 256 matching rules")
   }
   let compiled : Map[String, BodyRule] = Map([])
   let element_rules : Array[(String, String)] = []
   for path, rule in matchers {
-    let raw = rule_fields(rule)
+    let at = base + "/" + pointer(path)
+    let raw = rule_fields(rule, at)
+    let field = at + "/matchers/0"
     guard raw is { "match": String(kind), .. } else {
-      raise Invalid(path + ": matcher requires a match kind")
+      raise Invalid(field + "/match: matcher requires a string match kind")
+    }
+    let wildcard = kind == "type" && path.has_suffix("[*]")
+    let target_path = if wildcard {
+      path[:path.length() - 3].to_owned()
+    } else {
+      path
+    }
+    let (location, target) = resolve_target(body, target_path) catch {
+      Invalid(reason) => raise Invalid(at + ": " + reason)
     }
     if kind != "type" {
-      let (location, target) = resolve_target(body, path)
       match kind {
         "regex" => {
-          let fields = object(raw, ["match", "regex"], path)
+          let fields = object(raw, ["match", "regex"], field)
           guard target is String(_) else {
-            raise Invalid(path + ": regex requires a string example")
+            raise Invalid(field + ": regex requires a string example")
           }
           compiled[location] = RegexText(
-            compile_pact_regex(string(req(fields, "regex")), path),
+            compile_pact_regex(
+              required_string(fields, "regex", field),
+              field + "/regex",
+            ),
           )
         }
         "integer" | "decimal" | "number" => {
-          ignore(object(raw, ["match"], path))
+          ignore(object(raw, ["match"], field))
           guard target is Number(_) else {
-            raise Invalid(path + ": numeric matcher requires a number example")
+            raise Invalid(field + ": numeric matcher requires a number example")
           }
           compiled[location] = match kind {
             "integer" => IntegerType
@@ -159,36 +174,31 @@ fn compile_matchers(
             _ => NumberType
           }
         }
-        _ => raise Invalid(path + ": unsupported matcher " + kind)
+        _ => raise Invalid(field + "/match: unsupported matcher " + kind)
       }
       continue
     }
-    let fields = object(raw, ["match", "min", "max"], path)
-    let min = array_bound(fields, "min")
-    let max = array_bound(fields, "max")
-    if path.has_suffix("[*]") {
-      let (parent, _) = resolve_target(
-        body,
-        path[:path.length() - 3].to_owned(),
-      )
+    let fields = object(raw, ["match", "min", "max"], field)
+    let min = array_bound(fields, "min", field)
+    let max = array_bound(fields, "max", field)
+    if wildcard {
       if min is Some(_) || max is Some(_) {
-        raise Invalid(path + ": item type rules cannot declare length bounds")
+        raise Invalid(field + ": item type rules cannot declare length bounds")
       }
-      element_rules.push((path, parent))
+      element_rules.push((at, location))
       continue
     }
-    let (location, target) = resolve_target(body, path)
     if array_type_example(target) {
       let min = min.unwrap_or(0)
       if max is Some(max) && min > max {
-        raise Invalid(path + ": array minimum exceeds maximum")
+        raise Invalid(field + "/min: array minimum exceeds maximum")
       }
       compiled[location] = ArrayType(min, max)
     } else if typed_scalar(target) && min is None && max is None {
       compiled[location] = ScalarType
     } else {
       raise Invalid(
-        path +
+        field +
         ": expected a scalar or a one-element array with a scalar or flat record example",
       )
     }
@@ -206,7 +216,9 @@ fn compile_matchers(
       for other in compiled.keys() {
         if other.has_prefix(prefix) {
           raise Invalid(
-            other + ": overrides inside a typed array are unsupported",
+            base +
+            ": overrides inside a typed array are unsupported at " +
+            other,
           )
         }
       }

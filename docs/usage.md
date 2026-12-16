@@ -102,3 +102,8 @@ of details. The JSON report remains the default. Library users can call
 CLI input errors before execution produce a stderr diagnostic and exit 2. XML
 1.0 cannot represent certain characters. The XML report writes a visible
 decimal code point marker for those characters, and JSON retains the original text.
+In suite and testcase names, a literal `[XML character ` prefix is escaped
+by writing its opening bracket as `[XML character 91]`. For example, U+0001
+becomes `[XML character 1]`, while that literal text becomes
+`[XML character 91]XML character 1]`. Decode these markers in one pass.
+Filtering and reordering interactions preserve the encoded identities.

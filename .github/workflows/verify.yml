@@ -28,10 +28,25 @@ jobs:
       - run: moon info
       - run: git diff --exit-code -- '*.mbti'
       - run: moon check --target ${{ matrix.target }} --deny-warn
+      - run: moon build --target ${{ matrix.target }} --deny-warn
       - run: moon test --target ${{ matrix.target }} --deny-warn
       - run: moon run --target ${{ matrix.target }} examples/demo
       - run: moon run --target wasm examples/live -- moon wasm
         if: matrix.target == 'wasm'
+  wasm-rc2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hustcer/setup-moonbit@v1.22
+        with:
+          version: 1.0.0-rc2+ca74ebe6d
+          core-version: 1.0.0-rc2+ca74ebe6d
+      - run: moon update
+      - run: moon check --target wasm --deny-warn
+      - run: moon build --target wasm --deny-warn
+      - run: moon test --target wasm --deny-warn
+      - run: moon run --target wasm examples/live -- moon wasm
   pact-interoperability:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,6 +88,7 @@ jobs:
           version: 0.10.19+bee578715
           core-version: 0.10.19+bee578715
       - run: moon update
+      - run: moon build --target native --deny-warn
       - run: moon test --target native --deny-warn
       - run: moon run --target native examples/demo
       - run: moon run --target native examples/live -- moon native

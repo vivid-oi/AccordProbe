@@ -236,10 +236,10 @@ async fn main {
     }
     let dir = @fs.tmpdir(prefix="accordprobe-input-")
     let invalid = dir + "/invalid.json"
-    defer {
+    defer @async.protect_from_cancel(async fn() {
       @fs.remove(invalid[:])
       @fs.rmdir(dir[:])
-    }
+    })
     @fs.write_file(invalid[:], b"\xff")
     let attempts = setups
     let inspect_failure = @shell.Cmd(moon, [
@@ -280,6 +280,10 @@ async fn main {
       origin + "/state",
     ]).output()
     assert_eq(invalid_query.exit_code(), 2)
+    assert_true(
+      invalid_query.stderr().contains("/interactions/0/request/query/q/0"),
+    )
+    assert_eq(invalid_query.stdout(), "")
     assert_eq(setups, attempts)
     for changed in [false, true] {
       broken = changed
@@ -382,12 +386,37 @@ async fn main {
       fail("selection fixture")
     }
     readiness_item["description"] = Json("check readiness only")
+    let selection_before = (setups, creations, readiness_requests)
+    // Even an unselected invalid interaction must fail before the first hook.
+    guard create.interaction(0) is Object(bad_create) else {
+      fail("create fixture")
+    }
+    bad_create["response"] = { "status": null }
+    mixed_root["interactions"] = Json([Json(readiness_item), Json(bad_create)])
+    @fs.write_file(invalid[:], mixed.stringify())
+    let invalid_selection = @shell.Cmd(moon, [
+      "run",
+      "--target",
+      target,
+      "cmd/probe",
+      "--",
+      invalid,
+      origin,
+      origin + "/state",
+      "--interaction",
+      "check readiness only",
+    ]).output()
+    assert_eq(invalid_selection.exit_code(), 2)
+    assert_true(
+      invalid_selection.stderr().contains("/interactions/1/response/status"),
+    )
+    assert_eq(invalid_selection.stdout(), "")
+    assert_eq((setups, creations, readiness_requests), selection_before)
     mixed_root["interactions"] = Json([
       create.interaction(0),
       Json(readiness_item),
     ])
     @fs.write_file(invalid[:], mixed.stringify())
-    let selection_before = (setups, creations, readiness_requests)
     let unknown = @shell.Cmd(moon, [
       "run",
       "--target",

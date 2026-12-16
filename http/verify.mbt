@@ -66,7 +66,7 @@ async fn exchange(
       if size > 1000000 {
         fail("HTTP body exceeds 1 MB")
       }
-      chunks.write_bytes(chunk)
+      chunks.write_bytesview(chunk)
     }
     let body = @utf8.decode(chunks.to_bytes()) catch {
       _ => fail("HTTP body is not valid UTF-8")

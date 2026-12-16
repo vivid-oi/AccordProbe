@@ -42,3 +42,50 @@ test "JUnit reports pass, assertion failure and execution error in pact order" {
   assert_eq(session.junit(), report)
   assert_eq(session.exit_code(), 2)
 }
+
+///|
+test "JUnit identities survive marker collisions, selection and reordering" {
+  let names = [
+    "order\u0001", "order[XML character 1]", "order[XML character 91]XML character 1]",
+  ]
+  let encoded = [
+    "order[XML character 1]", "order[XML character 91]XML character 1]", "order[XML character 91]XML character 91]XML character 1]",
+  ]
+  for order in [[0, 1, 2], [2, 1, 0]] {
+    let items : Array[Json] = []
+    for i in order {
+      items.push({
+        "description": Json(names[i]),
+        "request": { "method": "GET", "path": "/" },
+        "response": { "status": Json(if i == 1 { 201 } else { 200 }) },
+      })
+    }
+    guard @accordprobe.parse_json(fixture()) is Object(root) else {
+      fail("fixture")
+    }
+    root["interactions"] = Json(items)
+    let contract = @accordprobe.compile(Json(root).stringify())
+    let session = @accordprobe.Session::new(contract)
+    for _ in order {
+      session.accept(Response(200, "", ""))
+    }
+    let xml = session.junit()
+    assert_eq(session.junit(), xml)
+    assert_eq(session.exit_code(), 1)
+    guard session.report() is Array(reports) else { fail("reports") }
+    for index, i in order {
+      guard reports[index] is { "description": String(name), .. } else {
+        fail("identity")
+      }
+      assert_eq(name, names[i])
+      let single = @accordprobe.Session::new(contract.select([names[i]]))
+      single.accept(Response(200, "", ""))
+      let fragment = "name=\"" +
+        encoded[i] +
+        "\"" +
+        (if i == 1 { ">\n      <failure" } else { "/>" })
+      assert_eq(xml.split(fragment).count(), 2)
+      assert_true(single.junit().contains(fragment))
+    }
+  }
+}

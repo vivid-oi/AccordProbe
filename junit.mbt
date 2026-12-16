@@ -26,6 +26,20 @@ fn write_xml_text(out : StringBuilder, text : String) -> Unit {
 }
 
 ///|
+// Reserve the marker prefix in identities. Code point 91 is a printable '['
+// and can never be emitted by write_xml_text for an illegal XML character.
+// This encoding depends only on the name, even after filtering or reordering.
+fn write_xml_name(out : StringBuilder, name : String) -> Unit {
+  write_xml_text(
+    out,
+    name.replace_all(
+      old="[XML character ",
+      new="[XML character 91]XML character ",
+    ),
+  )
+}
+
+///|
 /// Serialize a finished session as UTF-8 JUnit XML. Execution errors take
 /// precedence over mismatches while retaining both in the testcase details.
 pub fn Session::junit(self : Session) -> String raise ContractError {
@@ -55,9 +69,9 @@ pub fn Session::junit(self : Session) -> String raise ContractError {
       abort("invalid internal report")
     }
     cases.write_string("    <testcase classname=\"")
-    write_xml_text(cases, suite)
+    write_xml_name(cases, suite)
     cases.write_string("\" name=\"")
-    write_xml_text(cases, description)
+    write_xml_name(cases, description)
     if issues.is_empty() && diffs.is_empty() {
       cases.write_string("\"/>\n")
       continue
@@ -86,7 +100,7 @@ pub fn Session::junit(self : Session) -> String raise ContractError {
   out.write_string(
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n  <testsuite name=\"",
   )
-  write_xml_text(out, suite)
+  write_xml_name(out, suite)
   out.write_string(
     "\" tests=\"" +
     self.reports.length().to_string() +

@@ -18,7 +18,7 @@ async fn read_contract(path : String) -> @accordprobe.Contract {
     if size > 4000000 {
       fail("contract file exceeds 4 MB UTF-8")
     }
-    chunks.write_bytes(chunk)
+    chunks.write_bytesview(chunk)
   }
   let text = @utf8.decode(chunks.to_bytes()) catch {
     _ => fail("contract file is not valid UTF-8")
@@ -97,12 +97,14 @@ async fn execute() -> Int32 {
 ///|
 async fn main {
   let code = execute() catch {
-    @accordprobe.Invalid(message) => {
-      @stdio.stderr.write(message + "\n")
-      2
-    }
     e => {
-      @stdio.stderr.write(e.to_string() + "\n")
+      let diagnostic = match e {
+        @accordprobe.Invalid(message) => message
+        _ => e.to_string()
+      }
+      @async.protect_from_cancel(async fn() {
+        @stdio.stderr.write(diagnostic + "\n")
+      })
       2
     }
   }
