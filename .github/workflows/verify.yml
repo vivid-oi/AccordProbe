@@ -63,6 +63,14 @@ jobs:
           core-version: 0.10.19+bee578715
       - run: moon update
       - run: npm ci --prefix examples/pact-js
+      - uses: actions/checkout@v4
+        with:
+          repository: pact-foundation/pact-specification
+          ref: c1aba5c7a168690e6742eff800e38f9aa1e74c3a
+          path: _build/upstream
+          persist-credentials: false
+      - run: moon run --target wasm examples/matrix -- _build/upstream/testcases docs/matrix.md
+      - run: git diff --exit-code -- docs/matrix.md
       - run: moon run --target wasm examples/interoperability
   native:
     strategy:

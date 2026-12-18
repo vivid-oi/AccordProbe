@@ -29,3 +29,22 @@ test("the orders UI reads a paid order", async () => {
       assert.deepEqual(await readOrder(url), { id: 7, state: "paid" });
     });
 });
+
+test("billing consumes order paid notifications", async () => {
+  const { MessageConsumerPact, asynchronousBodyHandler } = require("@pact-foundation/pact");
+  const notifications = new MessageConsumerPact({
+    consumer: "billing",
+    provider: "order-events",
+    dir: process.env.ACCORDPROBE_PACT_DIR,
+    logLevel: "error",
+  });
+  await notifications
+    .given("an order is paid")
+    .expectsToReceive("order paid")
+    .withContent({ id: MatchersV3.like(7), state: "paid" })
+    .withMetadata({ contentType: "application/json", topic: "orders" })
+    .verify(asynchronousBodyHandler(async event => {
+      assert.equal(event.state, "paid");
+      assert.equal(typeof event.id, "number");
+    }));
+});

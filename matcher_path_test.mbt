@@ -42,9 +42,9 @@ test "root scalar type rule and sibling literal behavior remain distinct" {
 test "malformed ambiguous composite and absent matcher targets reject whole plan" {
   for
     path in [
-      "", "orders", "$.orders[*].id", "$..id", "$.orders[-1].id", "$.orders[00].id",
-      "$.orders[0.0].id", "$.orders[999999999999999999999].id", "$.orders[0", "$.orders[1].id",
-      "$.orders[0].missing", "$.orders.0.id", "$.orders[0]", "$", "$['orders']",
+      "", "orders", "$..id", "$.orders[-1].id", "$.orders[00].id", "$.orders[0.0].id",
+      "$.orders[999999999999999999999].id", "$.orders[0", "$.orders[1].id", "$.orders[0].missing",
+      "$.orders.0.id", "$.orders[**]", "$.orders[0].id.*", "$['orders]",
     ] {
     let group : Json = { "matchers": [{ "match": "type" }] }
     let rules : Map[String, Json] = Map([(path, group)])

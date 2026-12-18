@@ -20,7 +20,6 @@ fn response_contract(response : Json) -> @accordprobe.Contract raise {
 ///|
 test "selected upstream V3 body vectors use original expected outcomes" {
   let mut supported = 0
-  let mut refused = 0
   for (name, text) in upstream_cases() {
     guard @accordprobe.parse_json(text)
       is {
@@ -30,13 +29,6 @@ test "selected upstream V3 body vectors use original expected outcomes" {
         ..
       } else {
       fail("unexpected upstream format: " + name)
-    }
-    if name == "objects in array with type mismatching.json" {
-      assert_true(
-        (Some(response_contract(expected)) catch { _ => None }) is None,
-      )
-      refused += 1
-      continue
     }
     let plan = response_contract(expected)
     let content_type = match headers.get("Content-Type") {
@@ -55,6 +47,5 @@ test "selected upstream V3 body vectors use original expected outcomes" {
     assert_eq(@accordprobe.compile(plan.encode()).encode(), plan.encode())
     supported += 1
   }
-  assert_eq(supported, 17)
-  assert_eq(refused, 1)
+  assert_eq(supported, 18)
 }

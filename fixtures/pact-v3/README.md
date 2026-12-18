@@ -9,11 +9,9 @@ The repository license is reproduced here from master commit
 [2746817263962c3c470e2f16157153eb78c299bd](https://github.com/pact-foundation/pact-specification/blob/2746817263962c3c470e2f16157153eb78c299bd/LICENSE).
 The V3 branch itself has no separate license file.
 
-Seventeen selected cases cover literal and typed matches for scalars, arrays,
+Eighteen selected cases cover literal and typed matches for scalars, arrays,
 flat records, omitted bodies and JSON Content-Type with a UTF-8 parameter.
-`objects in array with type mismatching.json` is rejected because it has
-no type rule on the parent array and uses a field wildcard. This is a selected compatibility regression
-suite, not full Pact conformance or reference-engine differential validation.
+All are checked against the original match flags, including the field wildcard case.
 
 `upstream_test.mbt` retains each expected response body/header/rule unchanged,
 adds status 200 and a synthetic GET request, and serializes the actual JSON body

@@ -9,7 +9,11 @@ import {
 // Values
 pub fn compile(String) -> Contract raise ContractError
 
+pub fn match_part(Part, String, String) -> Array[Mismatch] raise ContractError
+
 pub fn parse_json(String) -> @json.Json raise ContractError
+
+pub async fn verify_messages(String, async (MessageAction) -> String, generation? : Generation) -> Array[Mismatch] raise ContractError
 
 // Errors
 pub suberror ContractError {
@@ -42,6 +46,18 @@ pub(all) enum Event {
   Failed(String)
 }
 
+pub struct Generation {
+  // private fields
+}
+pub fn Generation::generate(Self, Part, String) -> String raise ContractError
+pub fn Generation::new(Mode, Bytes, now? : String, context? : String) -> Self raise ContractError
+
+pub(all) enum MessageAction {
+  Prepare(String, @json.Json)
+  Produce(String)
+  Release(String, @json.Json)
+}
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Mismatch {
   path : String
@@ -51,6 +67,17 @@ pub fn Mismatch::equal(Self, Self) -> Bool
 pub fn Mismatch::not_equal(Self, Self) -> Bool
 pub fn Mismatch::to_json(Self) -> @json.Json
 pub fn Mismatch::to_repr(Self) -> @debug.Repr
+
+pub(all) enum Mode {
+  Consumer
+  Provider
+}
+
+pub(all) enum Part {
+  Request
+  ResponsePart
+  Message
+}
 
 pub struct Session {
   // private fields

@@ -6,7 +6,7 @@ pub suberror ContractError {
 ///|
 pub struct Contract {
   priv source : Json
-  priv matchers : Array[Map[String, BodyRule]]
+  priv matchers : Array[Array[Group]]
   priv requests : Array[RequestExample]
   priv response_media : Array[JsonMedia?]
 }
@@ -139,7 +139,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
     raise Invalid("/interactions: requires 1..256 interactions")
   }
   let seen : Map[String, Bool] = Map([])
-  let compiled : Array[Map[String, BodyRule]] = []
+  let compiled : Array[Array[Group]] = []
   let requests : Array[RequestExample] = []
   let response_media : Array[JsonMedia?] = []
   for index, item in items {
@@ -191,7 +191,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
             response_path + "/body: matching rules require an example body",
           )
         }
-        compiled.push(Map([]))
+        compiled.push([])
       }
     }
     if i.get("providerStates") is Some(states) {
@@ -248,88 +248,6 @@ fn Contract::interaction_source(
     raise Invalid("interaction index out of range")
   }
   v
-}
-
-///|
-fn compare(
-  expected : Json,
-  actual : Json,
-  path : String,
-  matchers : Map[String, BodyRule],
-  out : Array[Mismatch],
-) -> Unit raise ContractError {
-  match matchers.get(path) {
-    Some(ScalarType) => {
-      compare_typed_scalar(expected, actual, path, out)
-      return
-    }
-    Some(ArrayType(min, max)) => {
-      compare_typed_array(expected, actual, path, min, max, out)
-      return
-    }
-    Some(RegexText(regex)) => {
-      if actual is String(text) {
-        if text.length() > 65536 {
-          raise Invalid(path + ": regex input exceeds 65536 code units")
-        }
-        if regex.execute(text) is Some(_) {
-          return
-        }
-      }
-      out.push({ path, reason: "string does not match regex", })
-      return
-    }
-    Some(NumberType | IntegerType | DecimalType) as rule => {
-      let matched = actual is Number(_) &&
-        (match rule {
-          Some(IntegerType) => !is_decimal(actual)
-          Some(DecimalType) => is_decimal(actual)
-          _ => true
-        })
-      if !matched {
-        let wanted = match rule {
-          Some(IntegerType) => "integer"
-          Some(DecimalType) => "decimal"
-          _ => "number"
-        }
-        out.push({ path, reason: "expected JSON " + wanted, })
-      }
-      return
-    }
-    None => ()
-  }
-  match (expected, actual) {
-    (Object(e), Object(a)) => {
-      if e.is_empty() && !a.is_empty() {
-        out.push({ path, reason: "expected empty object", })
-      }
-      let keys = e.keys().collect()
-      keys.sort_by((x, y) => x.lexical_compare(y))
-      for key in keys {
-        let next = path + "/" + pointer(key)
-        match a.get(key) {
-          None =>
-            out.push({ path: next, reason: "required example field missing", })
-          Some(v) => compare(e[key], v, next, matchers, out)
-        }
-      }
-    }
-    (Array(e), Array(a)) => {
-      if e.length() != a.length() {
-        out.push({ path, reason: "array length differs", })
-      }
-      for j, v in e {
-        if a.get(j) is Some(av) {
-          compare(v, av, path + "/" + j.to_string(), matchers, out)
-        }
-      }
-    }
-    (Number(_, repr=Some(a)), Number(_, repr=Some(b))) =>
-      if !equal_numeric_literals(a, b) {
-        out.push({ path, reason: "numeric value or type differs", })
-      }
-    _ => if expected != actual { out.push({ path, reason: "value differs", }) }
-  }
 }
 
 ///|

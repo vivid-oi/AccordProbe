@@ -8,7 +8,13 @@ fn compile_pact_regex(
   if pattern.length() > 512 {
     raise Invalid(path + ": regex exceeds 512 code units")
   }
-  let chars = pattern.to_array()
+  let source = if pattern.has_prefix("(?i)") {
+    "(?i:" + pattern[4:].to_owned() + ")"
+  } else {
+    pattern
+  }
+  let chars = source.to_array()
+  let sizes = [0]
   let translated = StringBuilder()
   let mut in_class = false
   let mut repeat_total = 0
@@ -18,17 +24,40 @@ fn compile_pact_regex(
     let next = chars.get(i + 1)
     match c {
       '\\' => {
-        guard next is Some(escaped) &&
-          (
-            escaped == 'n' ||
-            escaped == 'r' ||
-            escaped == 't' ||
-            "\\.^$|?*+()[]-".contains(escaped.to_string())
-          ) else {
+        guard next is Some(escaped) else {
+          raise Invalid(path + ": trailing escape")
+        }
+        let range = match escaped {
+          'd' | 'D' => "0-9"
+          'w' | 'W' => "A-Za-z0-9_"
+          's' | 'S' => " \\t\\n\\r\\f\\v"
+          _ => ""
+        }
+        if !range.is_empty() {
+          let negative = escaped >= 'A' && escaped <= 'Z'
+          guard !negative || !in_class else {
+            raise Invalid(path + ": nested complement unsupported")
+          }
+          translated.write_string(
+            if in_class {
+              range
+            } else if negative {
+              "[^" + range + "]"
+            } else {
+              "[" + range + "]"
+            },
+          )
+        } else if escaped == '/' {
+          translated.write_char('/')
+        } else if !in_class && (escaped == 'A' || escaped == 'z') {
+          translated.write_char(if escaped == 'A' { '^' } else { '$' })
+        } else if "\\.^$|?*+()[]{}-nrtfvbB".contains(escaped.to_string()) &&
+          !(in_class && (escaped == 'b' || escaped == 'B')) {
+          translated.write_char(c)
+          translated.write_char(escaped)
+        } else {
           raise Invalid(path + ": unsupported regex escape")
         }
-        translated.write_char(c)
-        translated.write_char(escaped)
         i += 2
         continue
       }
@@ -46,14 +75,28 @@ fn compile_pact_regex(
         translated.write_char(c)
       }
       '.' if !in_class => translated.write_string("[^\\n]")
-      '(' if !in_class && next == Some('?') && chars.get(i + 2) != Some(':') =>
-        raise Invalid(path + ": unsupported regex group or modifier")
-      '{' if !in_class => {
-        if chars.get(i - 1) == Some(')') {
-          raise Invalid(
-            path + ": counted repetition of regex groups is unsupported",
-          )
+      '(' if !in_class => {
+        if next == Some('?') &&
+          chars.get(i + 2) != Some(':') &&
+          !(chars.get(i + 2) == Some('i') && chars.get(i + 3) == Some(':')) {
+          raise Invalid(path + ": unsupported regex group or modifier")
         }
+        sizes.push(repeat_total)
+        translated.write_char(c)
+      }
+      ')' if !in_class => {
+        guard sizes.length() > 1 else {
+          raise Invalid(path + ": unmatched group")
+        }
+        let start = sizes.pop().unwrap()
+        if next == Some('{') {
+          sizes[0] = repeat_total - start + 1
+        }
+        translated.write_char(c)
+      }
+      '-' if in_class && (chars.get(i - 1) == Some('[') || next == Some(']')) =>
+        translated.write_string("\\-")
+      '{' if !in_class => {
         let mut j = i + 1
         let mut bound = 0
         let mut largest = 0
@@ -72,7 +115,8 @@ fn compile_pact_regex(
           }
           j += 1
         }
-        repeat_total += Int32::max(largest, bound)
+        repeat_total += Int32::max(largest, bound) *
+          (if chars.get(i - 1) == Some(')') { sizes[0] } else { 1 })
         if repeat_total > 256 {
           raise Invalid(path + ": regex repeat budget exceeds 256")
         }

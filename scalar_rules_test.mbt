@@ -92,9 +92,9 @@ test "regex compilation rejects malformed and unsupported forms" {
   for
     pattern in [
       "(",
-      "\\d+",
+      "\\1",
       "(?=a)",
-      "(a){2}",
+      "((a{32}){32}){32}",
       "[[a]]",
       "[a&&b]",
       "a{65}",

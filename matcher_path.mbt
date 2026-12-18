@@ -1,100 +1,142 @@
 ///|
-// Restricted exact Pact paths: $.object.field[0].field.
-fn resolve_target(
-  body : Json,
-  path : String,
-) -> (String, Json) raise ContractError {
-  if !path.has_prefix("$") {
-    raise Invalid("matcher path must start with $")
+#derive(Eq)
+priv enum Step {
+  Field(String)
+  Index(Int32)
+  AnyField
+  AnyIndex
+}
+
+///|
+fn parse_path(path : String, at : String) -> Array[Step] raise ContractError {
+  guard path.has_prefix("$") && path.length() <= 2048 else {
+    raise Invalid(at + ": expected a $ path within 2048 units")
   }
-  let mut offset = 1
-  let mut target = body
-  let mut location = "/body"
-  while offset < path.length() {
-    match path.code_unit_at(offset) {
-      '.' => {
-        offset += 1
-        let start = offset
-        while offset < path.length() {
-          let c = path.code_unit_at(offset)
-          if !((c >= 'a' && c <= 'z') ||
-            (c >= 'A' && c <= 'Z') ||
-            (c >= '0' && c <= '9') ||
-            c == '_') {
+  let steps = []
+  let mut i = 1
+  while i < path.length() {
+    if steps.length() >= 32 {
+      raise Invalid(at + ": path depth exceeds 32")
+    }
+    let c = path.code_unit_at(i)
+    i += 1
+    if c == '.' {
+      if i < path.length() && path.code_unit_at(i) == '*' {
+        steps.push(AnyField)
+        i += 1
+        continue
+      }
+      let start = i
+      while i < path.length() {
+        let ch = path.code_unit_at(i)
+        if !((ch >= 'a' && ch <= 'z') ||
+          (ch >= 'A' && ch <= 'Z') ||
+          (ch >= '0' && ch <= '9') ||
+          ch == '_' ||
+          ch == '-' ||
+          ch == '@' ||
+          ch == '#') {
+          break
+        }
+        i += 1
+      }
+      guard i > start else { raise Invalid(at + ": expected field name") }
+      steps.push(Field(path[start:i].to_owned()))
+    } else if c == '[' && i < path.length() {
+      let q = path.code_unit_at(i)
+      if q == '*' {
+        steps.push(AnyIndex)
+        i += 1
+      } else if q == '\'' || q == '"' {
+        i += 1
+        let mut name = ""
+        let mut start = i
+        while i < path.length() && path.code_unit_at(i) != q {
+          if path.code_unit_at(i) == '\\' {
+            name += path[start:i].to_owned()
+            i += 1
+            guard i < path.length() &&
+              (path.code_unit_at(i) == q || path.code_unit_at(i) == '\\') else {
+              raise Invalid(at + ": bad quoted escape")
+            }
+            start = i
+          }
+          i += 1
+        }
+        name += path[start:i].to_owned()
+        steps.push(Field(name))
+        i += 1
+      } else {
+        let start = i
+        let mut n = 0
+        while i < path.length() {
+          let d = path.code_unit_at(i)
+          if d < '0' || d > '9' {
             break
           }
-          offset += 1
-        }
-        if start == offset {
-          raise Invalid(path + ": expected exact field name")
-        }
-        let key = path[start:offset].to_owned()
-        guard target is Object(obj) && obj.get(key) is Some(value) else {
-          raise Invalid(path + ": field not present in example body")
-        }
-        target = value
-        location += "/" + pointer(key)
-      }
-      '[' => {
-        offset += 1
-        let start = offset
-        let mut index = 0
-        while offset < path.length() {
-          let c = path.code_unit_at(offset)
-          if c < '0' || c > '9' {
-            break
+          n = n * 10 + d.to_int() - 48
+          guard n <= 1000000 else {
+            raise Invalid(at + ": index exceeds budget")
           }
-          // Body budget guarantees no supported array can have this many items.
-          if index > 1000000 {
-            raise Invalid(path + ": array index exceeds budget")
-          }
-          index = index * 10 + c.to_int() - 48
-          offset += 1
+          i += 1
         }
-        if start == offset ||
-          offset >= path.length() ||
-          path.code_unit_at(offset) != ']' ||
-          (offset - start > 1 && path.code_unit_at(start) == '0') {
-          raise Invalid(path + ": expected canonical nonnegative [index]")
+        guard start < i && (i == start + 1 || q != '0') else {
+          raise Invalid(at + ": invalid array index")
         }
-        offset += 1
-        guard target is Array(items) && items.get(index) is Some(value) else {
-          raise Invalid(path + ": array element not present in example body")
-        }
-        target = value
-        location += "/" + index.to_string()
+        steps.push(Index(n))
       }
-      _ => raise Invalid(path + ": unsupported matcher path syntax")
+      guard i < path.length() && path.code_unit_at(i) == ']' else {
+        raise Invalid(at + ": expected ]")
+      }
+      i += 1
+    } else {
+      raise Invalid(at + ": invalid path syntax")
     }
   }
-  (location, target)
+  steps
+}
+
+///|
+fn targets(body : Json, steps : Array[Step]) -> Array[Json] {
+  let mut values = [body]
+  for step in steps {
+    let next = []
+    for v in values {
+      match (step, v) {
+        (Field(k), Object(m)) => if m.get(k) is Some(x) { next.push(x) }
+        (Index(i), Array(a)) => if a.get(i) is Some(x) { next.push(x) }
+        (AnyField, Object(m)) =>
+          for x in m.values() {
+            next.push(x)
+          }
+        (AnyIndex, Array(a)) =>
+          for x in a {
+            next.push(x)
+          }
+        _ => ()
+      }
+    }
+    values = next
+  }
+  values
 }
 
 ///|
 priv enum BodyRule {
-  ScalarType
-  ArrayType(Int32, Int32?)
+  Like(Int32?, Int32?)
+  Equal
   RegexText(@string.Regex)
-  NumberType
-  IntegerType
-  DecimalType
+  Includes(String)
+  Numeric(String)
+  NullValue
+  BooleanValue
 }
 
 ///|
-fn typed_scalar(value : Json) -> Bool {
-  value is (String(_) | True | False | Number(_))
-}
-
-///|
-fn rule_fields(rule : Json, path : String) -> Json raise ContractError {
-  let group = object(rule, ["matchers", "combine"], path)
-  if group.get("combine").unwrap_or(Json("AND")) != Json("AND") {
-    raise Invalid(path + "/combine: only AND supported")
-  }
-  guard req(group, "matchers", path) is [m] else {
-    raise Invalid(path + "/matchers: expected one matcher")
-  }
-  m
+priv struct Group {
+  steps : Array[Step]
+  any : Bool
+  rules : Array[BodyRule]
 }
 
 ///|
@@ -114,12 +156,78 @@ fn array_bound(
 }
 
 ///|
-fn array_type_example(value : Json) -> Bool {
-  match value {
-    [Object(fields)] => !fields.is_empty() && fields.values().all(typed_scalar)
-    [item] => typed_scalar(item)
-    _ => false
+fn compile_group(
+  steps : Array[Step],
+  raw : Json,
+  at : String,
+  whole~ : Bool = false,
+) -> Group raise ContractError {
+  let g = object(raw, ["combine", "matchers"], at)
+  let any = match g.get("combine") {
+    Some(String("OR")) => true
+    None | Some(String("AND")) => false
+    _ => raise Invalid(at + "/combine: expected AND or OR")
   }
+  guard req(g, "matchers", at) is Array(items) &&
+    !items.is_empty() &&
+    items.length() <= 32 else {
+    raise Invalid(at + "/matchers: expected 1..32 matchers")
+  }
+  let rules = []
+  for i, item in items {
+    let p = at + "/matchers/" + i.to_string()
+    guard item is Object(fields) else { raise Invalid(p + ": expected object") }
+    let kind = if !fields.contains("match") &&
+      (fields.contains("min") || fields.contains("max")) {
+      "type"
+    } else {
+      required_string(fields, "match", p)
+    }
+    match kind {
+      "type" => {
+        ignore(object(item, ["match", "min", "max"], p))
+        let min = array_bound(fields, "min", p)
+        let max = array_bound(fields, "max", p)
+        if min is Some(lo) && max is Some(hi) && lo > hi {
+          raise Invalid(p + "/min: exceeds maximum")
+        }
+        rules.push(Like(min, max))
+      }
+      "regex" => {
+        ignore(object(item, ["match", "regex"], p))
+        let pattern = required_string(fields, "regex", p)
+        rules.push(
+          RegexText(
+            compile_pact_regex(
+              if whole {
+                "^(?:" + pattern + ")$"
+              } else {
+                pattern
+              },
+              p + "/regex",
+            ),
+          ),
+        )
+      }
+      "include" => {
+        ignore(object(item, ["match", "value"], p))
+        rules.push(Includes(required_string(fields, "value", p)))
+      }
+      _ => {
+        ignore(object(item, ["match"], p))
+        rules.push(
+          match kind {
+            "equality" => Equal
+            "integer" | "decimal" | "number" => Numeric(kind)
+            "null" => NullValue
+            "boolean" => BooleanValue
+            _ => raise Invalid(p + "/match: unsupported matcher " + kind)
+          },
+        )
+      }
+    }
+  }
+  { steps, any, rules, }
 }
 
 ///|
@@ -127,102 +235,66 @@ fn compile_matchers(
   body : Json,
   matchers : Map[String, Json],
   base : String,
-) -> Map[String, BodyRule] raise ContractError {
-  if matchers.length() > 256 {
+  whole~ : Bool = false,
+) -> Array[Group] raise ContractError {
+  guard matchers.length() <= 256 else {
     raise Invalid(base + ": expected at most 256 matching rules")
   }
-  let compiled : Map[String, BodyRule] = Map([])
-  let element_rules : Array[(String, String)] = []
+  let groups : Array[Group] = []
   for path, rule in matchers {
     let at = base + "/" + pointer(path)
-    let raw = rule_fields(rule, at)
-    let field = at + "/matchers/0"
-    guard raw is { "match": String(kind), .. } else {
-      raise Invalid(field + "/match: matcher requires a string match kind")
+    let steps = parse_path(path, at)
+    if body is Array(_) && steps.get(0) is Some(Field(_)) {
+      steps.insert(0, AnyIndex)
     }
-    let wildcard = kind == "type" && path.has_suffix("[*]")
-    let target_path = if wildcard {
-      path[:path.length() - 3].to_owned()
-    } else {
-      path
+    let examples = targets(body, steps)
+    guard !examples.is_empty() else {
+      raise Invalid(at + ": target absent from example")
     }
-    let (location, target) = resolve_target(body, target_path) catch {
-      Invalid(reason) => raise Invalid(at + ": " + reason)
+    if groups.any(g => g.steps == steps) {
+      raise Invalid(at + ": duplicate matcher target")
     }
-    if kind != "type" {
-      match kind {
-        "regex" => {
-          let fields = object(raw, ["match", "regex"], field)
-          guard target is String(_) else {
-            raise Invalid(field + ": regex requires a string example")
-          }
-          compiled[location] = RegexText(
-            compile_pact_regex(
-              required_string(fields, "regex", field),
-              field + "/regex",
-            ),
-          )
-        }
-        "integer" | "decimal" | "number" => {
-          ignore(object(raw, ["match"], field))
-          guard target is Number(_) else {
-            raise Invalid(field + ": numeric matcher requires a number example")
-          }
-          compiled[location] = match kind {
-            "integer" => IntegerType
-            "decimal" => DecimalType
-            _ => NumberType
-          }
-        }
-        _ => raise Invalid(field + "/match: unsupported matcher " + kind)
+    let group = compile_group(steps, rule, at, whole~)
+    for i, r in group.rules {
+      if r is Like(lo, hi) &&
+        (lo != None || hi != None) &&
+        examples.any(v => !(v is Array(_))) {
+        raise Invalid(at + "/matchers/\{i}: length bounds require arrays")
       }
+    }
+    groups.push(group)
+  }
+  groups
+}
+
+///|
+/// Pact multiplies weights 2 (exact) and 1 (wildcard). Counting exact
+/// segments preserves order without overflowing on deeply nested paths.
+fn best_group(groups : Array[Group], path : Array[Step]) -> Group? {
+  let mut best = None
+  let mut score = -1
+  let mut depth = -1
+  for g in groups {
+    if g.steps.length() > path.length() {
       continue
     }
-    let fields = object(raw, ["match", "min", "max"], field)
-    let min = array_bound(fields, "min", field)
-    let max = array_bound(fields, "max", field)
-    if wildcard {
-      if min is Some(_) || max is Some(_) {
-        raise Invalid(field + ": item type rules cannot declare length bounds")
-      }
-      element_rules.push((at, location))
-      continue
-    }
-    if array_type_example(target) {
-      let min = min.unwrap_or(0)
-      if max is Some(max) && min > max {
-        raise Invalid(field + "/min: array minimum exceeds maximum")
-      }
-      compiled[location] = ArrayType(min, max)
-    } else if typed_scalar(target) && min is None && max is None {
-      compiled[location] = ScalarType
-    } else {
-      raise Invalid(
-        field +
-        ": expected a scalar or a one-element array with a scalar or flat record example",
-      )
-    }
-  }
-  for (path, parent) in element_rules {
-    guard compiled.get(parent) is Some(ArrayType(_, _)) else {
-      raise Invalid(
-        path + ": item wildcard requires a type rule on its parent array",
-      )
-    }
-  }
-  for path, rule in compiled {
-    if rule is ArrayType(_, _) {
-      let prefix = path + "/"
-      for other in compiled.keys() {
-        if other.has_prefix(prefix) {
-          raise Invalid(
-            base +
-            ": overrides inside a typed array are unsupported at " +
-            other,
-          )
+    let mut weight = 0
+    for i, step in g.steps {
+      match (step, path[i]) {
+        (AnyField, Field(_)) | (AnyIndex, Index(_)) => ()
+        (x, y) if x == y => weight += 1
+        _ => {
+          weight = -1
+          break
         }
       }
     }
+    if weight >= 0 &&
+      (weight > score || (weight == score && g.steps.length() > depth)) {
+      best = Some(g)
+      depth = g.steps.length()
+      score = weight
+    }
   }
-  compiled
+  best
 }

@@ -40,7 +40,7 @@ test "typed array checks inclusive bounds and each record" {
 }
 
 ///|
-test "typed array refuses unsupported or overlapping rules" {
+test "typed array rejects invalid bounds and allows nested or overlapping rules" {
   assert_true((Some(bounded_array(2, 1)) catch { _ => None }) is None)
   assert_true((Some(bounded_array(-1, 2)) catch { _ => None }) is None)
   for example in [Json([1, 2]), Json([Json::empty_object()]), Json([[1]])] {
@@ -50,7 +50,9 @@ test "typed array refuses unsupported or overlapping rules" {
         "body": { "$": { "matchers": [{ "match": "type" }] } },
       },
     }
-    assert_true((Some(response_contract(response)) catch { _ => None }) is None)
+    assert_true(
+      (Some(response_contract(response)) catch { _ => None }) is Some(_),
+    )
   }
   let overlapping : Json = {
     "body": [1],
@@ -62,7 +64,7 @@ test "typed array refuses unsupported or overlapping rules" {
     },
   }
   assert_true(
-    (Some(response_contract(overlapping)) catch { _ => None }) is None,
+    (Some(response_contract(overlapping)) catch { _ => None }) is Some(_),
   )
 }
 

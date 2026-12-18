@@ -360,10 +360,11 @@ async fn main {
   }
   let dir = @fs.tmpdir(prefix="accordprobe-interop-")
   let generated = dir + "/pact-js-orders-ui-moonbit-orders-api.json"
+  let message = dir + "/billing-order-events.json"
   let scratch = dir + "/differential.json"
   let reference_report = dir + "/reference-report.json"
   defer @async.protect_from_cancel(async fn() {
-    for file in [generated, scratch, reference_report] {
+    for file in [generated, message, scratch, reference_report] {
       if @fs.exists(file[:]) {
         @fs.remove(file[:])
       }
@@ -378,6 +379,27 @@ async fn main {
   if consumer.exit_code() != 0 {
     fail("Pact JS consumer test:\n" + consumer.stdout() + consumer.stderr())
   }
+  let mut paid = false
+  let diffs = @accordprobe.verify_messages(@fs.read_file(message[:]).text(), action => {
+    match action {
+      Prepare("an order is paid", _) => {
+        paid = true
+        ""
+      }
+      Release("an order is paid", _) => {
+        paid = false
+        ""
+      }
+      Produce("order paid") if paid =>
+        (
+          #|{"contents":{"id":42,"state":"paid"},"metadata":{"contentType":"application/json","topic":"orders"}}
+        )
+      _ => fail("unexpected message action")
+    }
+  })
+  assert_eq(diffs, [])
+  assert_false(paid)
+  println("Pact JS asynchronous message verified")
   // Compile the raw generated file without adapting any fields.
   let plan = @accordprobe.compile(@fs.read_file(generated[:]).text())
   assert_eq(plan.count(), 1)

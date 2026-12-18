@@ -12,4 +12,5 @@ description = "Bounded Pact V3 HTTP JSON profile verification with explicit unsu
 
 import {
   "moonbitlang/async@0.22.5",
+  "Milky2018/xml@0.6.1",
 }
