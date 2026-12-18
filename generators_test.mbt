@@ -56,3 +56,30 @@ test "generator failures have paths and allow recovery" {
     is { "status": 201, "body": String(_), .. },
   )
 }
+
+///|
+test "materialized provider request reaches the same session transport boundary" {
+  let g = stream()
+  let src =
+    #|{"method":"GET","path":"/items/7","generators":{"path":{"type":"ProviderState","expression":"/items/\u0024{id}"}}}
+  let request = g.generate(Request, src)
+  let contract = @accordprobe.compile(
+    fixture().replace_all(
+      old="{\"method\":\"GET\",\"path\":\"/items/7\"}",
+      new=request,
+    ),
+  )
+  assert_true(@accordprobe.Session::new(contract).action() is Send("/items/42"))
+  let consumer = @accordprobe.Generation::new(
+    Consumer,
+    b"12345678901234567890123456789012",
+    context="{\"mockServer\":{\"url\":\"http://localhost:8080\"}}",
+  )
+  assert_true(consumer.generate(Request, src).contains("/items/7"))
+  let link =
+    #|{"body":"http://example/item","generators":{"body":{"$":{"type":"MockServerURL","example":"http://example/item","regex":"http://example(/.*)"}}}}
+  assert_true(
+    consumer.generate(ResponsePart, link).contains("http://localhost:8080/item"),
+  )
+  assert_true(g.generate(ResponsePart, link).contains("http://example/item"))
+}

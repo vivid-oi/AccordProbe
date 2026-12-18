@@ -150,6 +150,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   indices, `.*` and `[*]`. Exact segments score twice a wildcard. Ties
   favor the longer path then declaration order. Groups support AND and OR.
   Type rules cascade into nested objects and repeat examples for longer arrays.
+  A direct field wildcard checks extra keys against the lexically first example field.
   Bounds apply at the declared level. A comparison visits at most 100,000 nodes.
 - `integer`, `decimal` and `number` body rules distinguish JSON
   integers, fractional or exponent tokens, and either numeric form. Numeric

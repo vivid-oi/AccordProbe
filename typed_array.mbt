@@ -166,14 +166,20 @@ fn Comparison::visit(
           }
         }
       }
-      if self.strict && !e.is_empty() {
+      if !e.is_empty() && (self.strict || !self.groups.is_empty()) {
         let extras = a.keys().filter(k => !e.contains(k)).collect()
         extras.sort_by((x, y) => x.lexical_compare(y))
         for k in extras {
-          self.out.push({
-            path: path + "/" + pointer(k),
-            reason: "unexpected field",
-          })
+          self.steps.push(Field(k))
+          let next = path + "/" + pointer(k)
+          if best_group(self.groups, self.steps) is Some(g) &&
+            g.steps.length() == self.steps.length() &&
+            g.steps.last() is Some(AnyField) {
+            self.visit(e[keys[0]], a[k], next)
+          } else if self.strict {
+            self.out.push({ path: next, reason: "unexpected field", })
+          }
+          ignore(self.steps.pop())
         }
       }
     }

@@ -80,3 +80,22 @@ test "XML checks expanded names, attributes, repeated text and rejects DTD" {
     is None,
   )
 }
+
+///|
+test "a field wildcard also checks additional keys with escaped paths" {
+  let plan = response_contract({
+    "body": { "labels": { "primary": "tea" } },
+    "matchingRules": {
+      "body": { "$.labels.*": { "matchers": [{ "match": "type" }] } },
+    },
+  })
+  let bad =
+    #|{"labels":{"primary":"tea","a/b~":42}}
+  assert_eq(plan.match_response(0, 200, "", bad).map(m => m.path), [
+    "/body/labels/a~1b~0",
+  ])
+  assert_eq(
+    plan.match_response(0, 200, "", bad.replace_all(old="42", new="\"ok\"")),
+    [],
+  )
+}
