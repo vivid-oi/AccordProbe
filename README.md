@@ -163,7 +163,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   Numbers have a 128-character token limit and explicit exponents are bounded
   to ±128. HTTP status and array bounds require integer tokens.
 - Regex searches scalar text, including numeric tokens. Dot excludes LF.
-  ASCII shorthand classes, boundaries, case folding, anchors and counted
+  Unicode shorthand classes, properties (`\p{L}`, `\P{L}`), boundaries, case folding, anchors and counted
   groups are supported. Lookaround and backreferences are rejected.
   Patterns allow 512 code units and inputs 65,536.
 - Up to 16 provider states per interaction, with object parameters. Compilation

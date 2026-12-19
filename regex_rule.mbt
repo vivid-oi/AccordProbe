@@ -134,3 +134,60 @@ fn compile_pact_regex(
     _ => raise Invalid(path + ": invalid or unsupported regex pattern")
   }
 }
+
+///|
+/// Validate structural limits before passing Unicode escapes to the matcher.
+/// Substitute a single atom for properties only during budget validation.
+fn unicode_pattern(
+  pattern : String,
+  path : String,
+) -> @moonregex.Pattern raise ContractError {
+  guard pattern.length() <= 512 else {
+    raise Invalid(path + ": regex exceeds 512 code units")
+  }
+  let chars = pattern.to_array()
+  let shape = StringBuilder()
+  let mut i = 0
+  while i < chars.length() {
+    let c = chars[i]
+    i += 1
+    if c != '\\' {
+      shape.write_char(c)
+      continue
+    }
+    guard chars.get(i) is Some(op) else {
+      raise Invalid(path + ": trailing escape")
+    }
+    i += 1
+    if op == 'p' || op == 'P' {
+      guard chars.get(i) == Some('{') else {
+        raise Invalid(path + ": expected property in braces")
+      }
+      i += 1
+      let start = i
+      while i < chars.length() && chars[i] != '}' {
+        let ch = chars[i]
+        guard (ch >= 'a' && ch <= 'z') ||
+          (ch >= 'A' && ch <= 'Z') ||
+          (ch >= '0' && ch <= '9') ||
+          ch == '_' ||
+          ch == '=' else {
+          raise Invalid(path + ": invalid Unicode property")
+        }
+        i += 1
+      }
+      guard i > start && i < chars.length() else {
+        raise Invalid(path + ": incomplete Unicode property")
+      }
+      i += 1
+      shape.write_char('x')
+    } else {
+      shape.write_char('\\')
+      shape.write_char(op)
+    }
+  }
+  ignore(compile_pact_regex(shape.to_string(), path))
+  @moonregex.compile(pattern) catch {
+    _ => raise Invalid(path + ": invalid Unicode pattern")
+  }
+}

@@ -51,3 +51,4 @@
   (Apache-2.0) supplies namespace events. MoonBit core random supplies ChaCha8.
   Generator behavior references [Pact models](https://github.com/pact-foundation/pact-reference/tree/master/rust/pact_models/src/generators)
   (MIT). No reference implementation code was imported.
+- [moonregex](https://github.com/moonbitstack/moonregex) and moonucd 0.2.2 (Apache-2.0) provide Unicode rule matching with a one-million step limit. Core regex still checks generator samples and structural budgets.

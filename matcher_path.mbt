@@ -125,7 +125,7 @@ fn targets(body : Json, steps : Array[Step]) -> Array[Json] {
 priv enum BodyRule {
   Like(Int32?, Int32?)
   Equal
-  RegexText(@string.Regex)
+  RegexText(@moonregex.Pattern, Bool)
   Includes(String)
   Numeric(String)
   NullValue
@@ -196,18 +196,7 @@ fn compile_group(
       "regex" => {
         ignore(object(item, ["match", "regex"], p))
         let pattern = required_string(fields, "regex", p)
-        rules.push(
-          RegexText(
-            compile_pact_regex(
-              if whole {
-                "^(?:" + pattern + ")$"
-              } else {
-                pattern
-              },
-              p + "/regex",
-            ),
-          ),
-        )
+        rules.push(RegexText(unicode_pattern(pattern, p + "/regex"), whole))
       }
       "include" => {
         ignore(object(item, ["match", "value"], p))
