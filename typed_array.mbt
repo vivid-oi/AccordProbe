@@ -64,6 +64,10 @@ fn test_rule(
       if !(actual is String(s) && valid_calendar(tokens, s)) {
         return Some("invalid calendar value or format")
       }
+    Content(media) =>
+      if !matches_bytes(media, @utf8.encode(scalar_text(actual))) {
+        return Some("expected content type " + media)
+      }
     Includes(s) =>
       if !scalar_text(actual).contains(s) {
         return Some("missing substring")

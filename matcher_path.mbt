@@ -127,6 +127,7 @@ priv enum BodyRule {
   Equal
   RegexText(@moonregex.Pattern, Bool)
   Calendar(Array[CalendarToken])
+  Content(String)
   Includes(String)
   Numeric(String)
   NullValue
@@ -211,6 +212,14 @@ fn compile_group(
           }
         }
         rules.push(Calendar(calendar_tokens(kind, format, p + "/format")))
+      }
+      "contentType" => {
+        ignore(object(item, ["match", "value"], p))
+        rules.push(
+          Content(
+            checked_type(required_string(fields, "value", p), p + "/value"),
+          ),
+        )
       }
       "include" => {
         ignore(object(item, ["match", "value"], p))

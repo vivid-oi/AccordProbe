@@ -15,9 +15,12 @@ weighted and cascading JSON groups, bounded decimal matching, seeded
 generators and provider message callbacks. The [matrix](matrix.md) reports
 98 request, 97 response and 31 message fragment comparisons. The
 [interop suite](../examples/interoperability/README.md) consumes both HTTP
-and message contracts from Pact JS. Remaining gaps include the known charset
-parameter case difference, Unicode regex dialect parity, binary bodies,
-calendar expressions and full live transport coverage.
+and message contracts from Pact JS. The library now checks Unicode property classes, fixed-width temporal rules,
+relative fixed-offset clocks, repeated HTTP fields and binary signatures.
+The 226 fragment cases are supplemented by focused tests for these features.
+Remaining work includes the known charset parameter name case difference,
+full regex dialect parity, named zones and DST, additional media types,
+multipart parsing and connecting these library paths to live HTTP transport.
 
 | Milestone | Deliverable | Acceptance evidence |
 | --- | --- | --- |

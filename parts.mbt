@@ -168,6 +168,10 @@ fn compare_parts(
   let out = []
   let mut media = ""
   if kind is Message {
+    let metadata = metadata_of(e, "/expected")
+    if metadata.get("contentType") is Some(String(t)) {
+      media = t.to_lower()
+    }
     category_values(
       metadata_of(e, "/expected"),
       "metadata",
@@ -191,7 +195,7 @@ fn compare_parts(
       ah,
       out,
     )
-    if h.get("content-type") is Some(String(s)) {
+    if h.get("content-type") is Some(String(s) | [String(s)]) {
       media = s.to_lower()
     }
     if kind is Request ||
@@ -238,6 +242,11 @@ fn compare_parts(
     if !body_rules.is_empty() {
       raise Invalid(path + ": missing example")
     }
+    return out
+  }
+  let mime = media.split(";").collect()[0].trim().to_owned()
+  if binary_media(mime) {
+    binary_part(body, a.get(key), body_rules, path, out)
     return out
   }
   if body is String(s) &&

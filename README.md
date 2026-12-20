@@ -196,6 +196,19 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
 
 ## V3 library workflows
 
+- `match_binary(expected, actual)` accepts raw Bytes (up to 1M each). Literal
+  differences report the first differing byte or length. For example,
+  `match_binary(b"", data, content_type="image/png")` checks the actual
+  signature independently of the declared header. See [binary tests](binary_test.mbt).
+- `match_part` expects canonical padded standard Base64 for HTTP body or
+  message contents declared as octet-stream, PDF, ZIP, gzip, WebAssembly,
+  binary image, audio, video or font. Declare the type in Content-Type or
+  message metadata contentType. Root equality and contentType rules may
+  combine with AND or OR. Signature checks recognize PNG, JPEG, GIF, WebP,
+  WAV, PDF, ZIP, gzip and Wasm v1. They do not validate complete files.
+  Octet-stream accepts arbitrary bytes. Unsupported signatures are errors.
+  The HTTP CLI still reads UTF-8 JSON. Use the library for binary input.
+
 - `match_part(Request | ResponsePart | Message, expected, actual)` compares
   JSON-encoded Pact fragments. For multi-value header/query rules use
   `tag[*]` and `tag[1]` in the category alongside a type rule with bounds.
@@ -241,7 +254,7 @@ The final delivery target is **complete Pact V3 provider-verification
 compatibility**, covering both HTTP request/response interactions and
 asynchronous message interactions. The implemented profile above describes
 the current milestone. The remaining work includes expanding regex dialect
-and scalar coercion coverage, binary bodies, calendar expressions and live HTTP categories. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
+and scalar coercion coverage, named time zones and live HTTP categories. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
 the baseline, milestones, and release acceptance criteria.
 
 For full Pact interoperability today, use the official Pact verifier.
