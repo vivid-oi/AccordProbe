@@ -197,7 +197,12 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
 ## V3 library workflows
 
 - `match_part(Request | ResponsePart | Message, expected, actual)` compares
-  JSON-encoded Pact fragments. Requests check extra fields strictly. Plain
+  JSON-encoded Pact fragments. For multi-value header/query rules use
+  `tag[*]` and `tag[1]` in the category alongside a type rule with bounds.
+  Repeated queries preserve order. Scalar header rules see joined values.
+  Common list headers (Accept, Link, Via, Vary and others) split outside
+  quotes, comments and Link URIs. Set-Cookie remains separate. Media parameters
+  ignore order and charset case while retaining case-sensitive boundary values. Requests check extra fields strictly. Plain
   text regex uses whole-body matching. XML uses expanded names, attributes
   and ordered same-name siblings. DTDs and mixed content are rejected.
 - `Generation::new(Provider, seed, now=utc, context=json)` creates a stream

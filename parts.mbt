@@ -34,26 +34,6 @@ fn lower_keys(
 }
 
 ///|
-fn header_matches(k : String, e : String, a : String) -> Bool {
-  if e == a {
-    return true
-  }
-  if e.split(",").map(t => t.trim().to_owned()).collect() ==
-    a.split(",").map(t => t.trim().to_owned()).collect() {
-    return true
-  }
-  if k == "content-type" || (k == "accept" && e.contains("/")) {
-    let left = e.to_lower().split(";").map(s => s.trim().to_owned()).collect()
-    let right = a.to_lower().split(";").map(s => s.trim().to_owned()).collect()
-    if left[0] != right[0] {
-      return false
-    }
-    return left.all(s => right.contains(s))
-  }
-  false
-}
-
-///|
 fn category_values(
   m : Map[String, Json],
   category : String,
@@ -62,17 +42,34 @@ fn category_values(
   out : Array[Mismatch],
 ) -> Unit raise ContractError {
   let base = "/" + category + "/"
-  for key in rs.keys() {
-    if !m.contains(key) {
-      raise Invalid("/matchingRules" + base + pointer(key) + ": no example")
+  let compiled : Map[String, Array[Group]] = Map([])
+  for name, rule in rs {
+    let loc = "/matchingRules" + base + pointer(name)
+    let mut key = name
+    let steps = []
+    if !m.contains(key) && category != "metadata" && name.has_suffix("]") {
+      let mut i = name.length() - 1
+      while i > 0 && name.code_unit_at(i) != '[' {
+        i -= 1
+      }
+      key = name[:i].to_owned()
+      let suffix = parse_path("$" + name[i:].to_owned(), loc)
+      guard suffix is [Index(_) | AnyIndex] else {
+        raise Invalid(loc + ": invalid value index")
+      }
+      steps.push(suffix[0])
     }
+    if !m.contains(key) {
+      raise Invalid(loc + ": no example")
+    }
+    if !compiled.contains(key) {
+      compiled[key] = []
+    }
+    compiled[key].push(compile_group(steps, rule, loc))
   }
   for key, v in m {
     let at = base + pointer(key)
-    let group = match rs.get(key) {
-      Some(r) => [compile_group([], r, "/matchingRules" + at)]
-      None => []
-    }
+    let group = compiled.get(key).unwrap_or([])
     guard a.get(key) is Some(av) else {
       out.push({ path: at, reason: "missing value", })
       continue
@@ -83,16 +80,7 @@ fn category_values(
     }
     let expected = string_list(v, at)
     let actual = string_list(av, at)
-    if expected.length() != actual.length() {
-      out.push({ path: at, reason: "value count differs", })
-    }
-    for i, s in expected {
-      guard actual.get(i) is Some(t) else { continue }
-      if category == "header" && group.is_empty() && header_matches(key, s, t) {
-        continue
-      }
-      compare(Json(s), Json(t), at + "/" + i.to_string(), group, out)
-    }
+    compare_values(category, key, expected, actual, group, at, out)
   }
   if category == "query" {
     for k in a.keys() {
