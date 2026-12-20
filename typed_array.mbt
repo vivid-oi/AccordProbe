@@ -60,6 +60,10 @@ fn test_rule(
         return Some("string does not match regex")
       }
     }
+    Calendar(tokens) =>
+      if !(actual is String(s) && valid_calendar(tokens, s)) {
+        return Some("invalid calendar value or format")
+      }
     Includes(s) =>
       if !scalar_text(actual).contains(s) {
         return Some("missing substring")

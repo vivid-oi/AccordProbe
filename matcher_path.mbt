@@ -126,6 +126,7 @@ priv enum BodyRule {
   Like(Int32?, Int32?)
   Equal
   RegexText(@moonregex.Pattern, Bool)
+  Calendar(Array[CalendarToken])
   Includes(String)
   Numeric(String)
   NullValue
@@ -197,6 +198,19 @@ fn compile_group(
         ignore(object(item, ["match", "regex"], p))
         let pattern = required_string(fields, "regex", p)
         rules.push(RegexText(unicode_pattern(pattern, p + "/regex"), whole))
+      }
+      "date" | "time" | "datetime" | "timestamp" => {
+        ignore(object(item, ["match", "format"], p))
+        let format = if fields.contains("format") {
+          required_string(fields, "format", p)
+        } else {
+          match kind {
+            "date" => "yyyy-MM-dd"
+            "time" => "HH:mm:ss"
+            _ => "yyyy-MM-dd'T'HH:mm:ssXXX"
+          }
+        }
+        rules.push(Calendar(calendar_tokens(kind, format, p + "/format")))
       }
       "include" => {
         ignore(object(item, ["match", "value"], p))

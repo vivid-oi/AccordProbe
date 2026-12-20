@@ -166,6 +166,10 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   Unicode shorthand classes, properties (`\p{L}`, `\P{L}`), boundaries, case folding, anchors and counted
   groups are supported. Lookaround and backreferences are rejected.
   Patterns allow 512 code units and inputs 65,536.
+- Calendar rules support date, time, datetime and timestamp with fixed-width
+  Java formats such as `yyyy-MM-dd'T'HH:mm:ssXXX`. Years 0001–9999,
+  leap days, offsets through ±18:00 and complete input consumption are checked.
+  Two-digit years refer to 2000–2099. Unsupported tokens fail compilation.
 - Up to 16 provider states per interaction, with object parameters. Compilation
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
