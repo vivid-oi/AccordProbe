@@ -205,12 +205,11 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   a fresh part. Supports body paths, headers, query, path, status and message
   metadata by part kind. ProviderState uses provider context and MockServerURL
   uses consumer context. Other generators include RandomInt, RandomDecimal,
-  RandomHexadecimal, RandomString, RandomBoolean, Uuid, Regex and UTC
+  RandomHexadecimal, RandomString, RandomBoolean, Uuid, Regex and fixed-offset
   Date/Time/DateTime. See [examples and boundaries](generators_test.mbt).
-  The UTC clock takes ISO seconds with optional milliseconds and Z.
+  The clock takes ISO seconds with optional milliseconds and Z or a fixed offset.
   Date formats support yyyy, yy, MM, dd, HH, mm, ss, S to SSS, X to XXX,
-  Z and quoted literals. Relative expressions and arbitrary regex synthesis
-  are outside scope. Sampling uses ASCII witnesses and checks the result.
+  Z and quoted literals. Expressions accept now, today, yesterday, tomorrow, noon or midnight and signed adjustments from years through milliseconds. `today + 1 month - 2 days` clamps month ends then subtracts days. Named zones, DST transitions and arbitrary regex synthesis are outside scope. Sampling uses ASCII witnesses and checks the result.
 - `verify_messages(source, handler, generation~)` preflights all messages.
   Supply a generation stream only for generated contracts. Prepare and
   Release receive a state name and parameters. Produce receives the description

@@ -179,7 +179,7 @@ fn Generation::value(
       }
     }
     "Date" | "Time" | "DateTime" => {
-      ignore(object(raw, ["type", "format"], at))
+      ignore(object(raw, ["type", "format", "expression"], at))
       let format = if m.contains("format") {
         required_string(m, "format", at)
       } else {
@@ -189,7 +189,12 @@ fn Generation::value(
           _ => "yyyy-MM-dd'T'HH:mm:ssXXX"
         }
       }
-      Json(calendar(self.now, format, at + "/format"))
+      let expr = if m.contains("expression") {
+        required_string(m, "expression", at)
+      } else {
+        ""
+      }
+      Json(calendar(relative_clock(self.now, expr, at), format, at + "/format"))
     }
     "ProviderState" => {
       ignore(object(raw, ["type", "expression", "dataType"], at))
