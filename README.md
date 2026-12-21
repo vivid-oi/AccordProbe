@@ -1,10 +1,25 @@
 # AccordProbe
 
 Embeddable consumer-driven contract checking for a deliberately bounded Pact V3
-HTTP/JSON profile. Apache-2.0. For teams maintaining both a consumer and its API.
+HTTP and asynchronous message profile. Apache-2.0. For teams maintaining both a consumer and its API.
 This community implementation is not an official Pact integration or a claim of
 full Pact compatibility. Upstream recommends Rust FFI for new implementations;
 this project explores an independently usable portable MoonBit core.
+
+## Install from source
+
+Use the compiler and matching core version in .github/workflows/verify.yml.
+
+```sh
+git clone https://github.com/vivid-oi/AccordProbe.git
+cd AccordProbe
+moon update
+moon run --target wasm examples/live -- moon wasm
+```
+
+Expect exit 0 and “HTTP/CLI integration passed”. The loopback server uses an
+ephemeral port. The CLI has a strict legacy profile and opt-in --http and
+--messages modes documented below.
 
 ## Library workflow
 
@@ -174,7 +189,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
 
-The live HTTP CLI excludes generators, request rules, Broker, messages,
+The original positional CLI excludes generators, request rules, Broker, messages,
 plugins, XML and multipart. Use the library APIs below for offline comparison,
 generation and message verification. Unsupported live input raises
 `ContractError`; it is never treated as a passing check. Invalid actual JSON
@@ -207,7 +222,7 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   combine with AND or OR. Signature checks recognize PNG, JPEG, GIF, WebP,
   WAV, PDF, ZIP, gzip and Wasm v1. They do not validate complete files.
   Octet-stream accepts arbitrary bytes. Unsupported signatures are errors.
-  The HTTP CLI still reads UTF-8 JSON. Use the library for binary input.
+  Use --http for binary replay. Contract files themselves are UTF-8 JSON.
 
 - `match_part(Request | ResponsePart | Message, expected, actual)` compares
   JSON-encoded Pact fragments. For multi-value header/query rules use
@@ -254,7 +269,7 @@ The final delivery target is **complete Pact V3 provider-verification
 compatibility**, covering both HTTP request/response interactions and
 asynchronous message interactions. The implemented profile above describes
 the current milestone. The remaining work includes expanding regex dialect
-and scalar coercion coverage, named time zones and live HTTP categories. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
+and scalar coercion coverage, named time zones and additional live HTTP categories. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
 the baseline, milestones, and release acceptance criteria.
 
 For full Pact interoperability today, use the official Pact verifier.

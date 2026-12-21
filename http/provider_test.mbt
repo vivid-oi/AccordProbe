@@ -29,3 +29,45 @@ async test "setup values drive requests and conflicting context unwinds every at
     }
   }
 }
+
+///|
+async test "bad first middle or last exchange blocks all sends and identifies the interaction" {
+  for bad in 0..<3 {
+    let items : Array[Json] = []
+    for j in 0..<3 {
+      items.push({
+        "description": j.to_string(),
+        "request": {
+          "method": "GET",
+          "path": if j == bad {
+            "//bad"
+          } else {
+            "/"
+          },
+        },
+        "response": { "status": 200 },
+      })
+    }
+    let doc : Json = {
+      "consumer": { "name": "a" },
+      "provider": { "name": "b" },
+      "metadata": { "pactSpecification": { "version": "3.0.0" } },
+      "interactions": Json(items),
+    }
+    let mut sent = 0
+    try
+      ignore(
+        @accordprobe.verify_provider(doc.stringify(), _ => {
+          sent += 1
+          []
+        }),
+      )
+    catch {
+      @accordprobe.Invalid(reason) =>
+        assert_true(reason.contains("/interactions/\{bad}/request/path"))
+    } noraise {
+      _ => fail("invalid path accepted")
+    }
+    assert_eq(sent, 0)
+  }
+}

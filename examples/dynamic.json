@@ -1,0 +1,21 @@
+{
+  "consumer": {"name":"orders-ui"},
+  "provider": {"name":"orders-service"},
+  "metadata": {"pactSpecification":{"version":"3.0.0"}},
+  "interactions": [{
+    "description":"attach invoice",
+    "providerStates":[{"name":"draft invoice"}],
+    "request":{
+      "method":"PUT",
+      "path":"/invoice/0",
+      "headers":{"Content-Type":"application/octet-stream"},
+      "body":"AAH/",
+      "generators":{"path":{"type":"ProviderState","expression":"/invoice/${id}"}}
+    },
+    "response":{
+      "status":200,
+      "headers":{"Content-Type":"application/octet-stream"},
+      "body":"AAH/"
+    }
+  }]
+}

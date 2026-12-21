@@ -24,6 +24,8 @@ async fn main {
   let mut requests = 0
   let mut creations = 0
   let mut readiness_requests = 0
+  let invoice_log = []
+  let mut invoice_mode = 0
   let search_targets : Array[String] = []
   @async.with_task_group(async fn(group) {
     let task = group.spawn(async fn() {
@@ -32,7 +34,42 @@ async fn main {
           let mut code = 200
           let mut text = "{}"
           let mut media_type = "application/json"
-          if request.path == "/message" && request.meth == Post {
+          if request.path == "/invoice-state" && request.meth == Post {
+            guard body.read_all().json()
+              is { "state": "draft invoice", "action": String(phase), .. } else {
+              fail("invoice hook")
+            }
+            invoice_log.push(phase)
+            text = if invoice_mode == 2 {
+              "{\"id\":\"bad?path\"}"
+            } else {
+              "{\"id\":73}"
+            }
+          } else if request.path == "/invoice/73" && request.meth == Put {
+            invoice_log.push("upload")
+            guard body.read_all().binary() == b"\x00\x01\xff" else {
+              fail("invoice bytes")
+            }
+            connection.send_response(
+              200,
+              "ok",
+              extra_headers=Map([
+                (
+                  @wire.CaseInsensitiveString("content-type"),
+                  "application/octet-stream",
+                ),
+              ]),
+            )
+            connection.write(
+              if invoice_mode == 1 {
+                b"\x00\x01\xfe"
+              } else {
+                b"\x00\x01\xff"
+              },
+            )
+            connection.end_response()
+            return
+          } else if request.path == "/message" && request.meth == Post {
             guard body.read_all().json()
               is {
                 "description": "order paid",
@@ -186,6 +223,38 @@ async fn main {
       )
     })
     defer task.cancel()
+    for mode in [0, 1, 2, 0] {
+      invoice_mode = mode
+      invoice_log.clear()
+      let invoice = @shell.Cmd(moon, [
+        "run",
+        "--target",
+        target,
+        "cmd/probe",
+        "--",
+        "--http",
+        "examples/dynamic.json",
+        origin,
+        "--state",
+        origin + "/invoice-state",
+      ]).output()
+      assert_eq(
+        invoice.exit_code(),
+        mode,
+        msg=invoice.stdout() + invoice.stderr(),
+      )
+      assert_eq(
+        invoice_log,
+        if mode == 2 {
+          ["setup", "teardown"]
+        } else {
+          ["setup", "upload", "teardown"]
+        },
+      )
+      if mode == 1 {
+        assert_true(invoice.stdout().contains("byte 2"))
+      }
+    }
     let wire_case = @accordprobe.prepare_exchange(
       "{\"method\":\"PATCH\",\"path\":\"/wire\",\"headers\":{\"X-Test\":\"ok\"},\"body\":{\"n\":5}}",
       "{\"status\":200,\"body\":{\"n\":6}}",

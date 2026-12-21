@@ -408,6 +408,7 @@ async fn main {
   let port = server.addr.port().to_string()
   let origin = "http://127.0.0.1:" + port
   let mut requests = 0
+  let generated_values : Map[String, String] = Map([])
   let mut unexpected = 0
   let mut current = {
     name: "generated contract agrees",
@@ -422,6 +423,19 @@ async fn main {
   @async.with_task_group(async fn(group) {
     let listener = group.spawn(async fn() {
       server.run_forever(async fn(request, _, connection) {
+        if request.meth == Get &&
+          generated_values.get(request.path) is Some(payload) {
+          connection.send_response(
+            200,
+            "paired",
+            extra_headers=Map([
+              (@wire.CaseInsensitiveString("content-type"), "application/json"),
+            ]),
+          )
+          connection.write(payload)
+          connection.end_response()
+          return
+        }
         requests += 1
         if request.meth != Get || request.path != current.actual_path {
           unexpected += 1
@@ -494,6 +508,7 @@ async fn main {
       assert_eq(unexpected, 0)
       println(example.name + ": agreed")
     }
+    paired(moon, node, scratch, reference_report, port, generated_values)
     // This specific difference is pinned to the reference version, not a
     // general allowance for header mismatches. See the example README.
     current = {

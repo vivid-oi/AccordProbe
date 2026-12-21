@@ -57,3 +57,4 @@
   Base64. Calendar and signature tests use synthetic byte prefixes and dates.
   The tests and calendar arithmetic are local implementations. Pact V3
   contentType behavior follows the [matching guide](https://docs.pact.io/implementation_guides/rust/pact_matching).
+- Extended HTTP and message fixtures, generated pairs, lookup benchmark, property checks and form payloads are synthetic project tests (Apache-2.0). Message transport follows [Pact provider verification](https://docs.pact.io/implementation_guides/rust/pact_verifier). Multipart parsing follows [RFC 7578](https://www.rfc-editor.org/rfc/rfc7578) within the documented limits. No external transport code was copied.

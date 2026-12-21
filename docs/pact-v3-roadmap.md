@@ -20,7 +20,7 @@ relative fixed-offset clocks, repeated HTTP fields and binary signatures.
 The 226 fragment cases are supplemented by focused tests for these features.
 Remaining work includes the known charset parameter name case difference,
 full regex dialect parity, named zones and DST, additional media types,
-multipart parsing and connecting these library paths to live HTTP transport.
+nested multipart and unrestricted HTTP field transport. Extended CLI modes now replay HTTP and asynchronous messages, including binary uploads and bounded flat forms. The differential suite includes 100 additional generated interactions.
 
 | Milestone | Deliverable | Acceptance evidence |
 | --- | --- | --- |
