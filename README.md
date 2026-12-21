@@ -8,8 +8,8 @@ this project explores an independently usable portable MoonBit core.
 
 ## Install
 
-For the published baseline run `moon add vivid-oi/accordprobe@0.1.0` in a consumer module and import
-`"vivid-oi/accordprobe"` in moon.pkg. The examples and new features below use the 0.1.1 source checkout.
+Run `moon add vivid-oi/accordprobe@0.1.1` in a consumer module and import
+`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.1 source checkout.
 
 Use the compiler and matching core version in .github/workflows/verify.yml.
 
@@ -249,6 +249,9 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   The clock takes ISO seconds with optional milliseconds and Z or a fixed offset.
   Date formats support yyyy, yy, M to MMMM, d and dd, E to EEEE, H/HH, h/hh with a, m/mm, s/ss, one to nine S characters (millisecond clock, padded zeros), X to XXX,
   Z and quoted literals. Expressions accept now, today, yesterday, tomorrow, noon, midnight, next/last (e.g. `next Thursday`, `last month`, `next fortnight`) and signed adjustments from years through milliseconds. `today + 1 month - 2 days` clamps month ends then subtracts days. Append a zone as in `2024-03-09T12:00:00-05:00[America/New_York]`. A calendar day preserves noon, while 24 hours reaches 13:00 across this transition. Gaps and conflicting offsets fail. Folds retain a valid prior offset. Output includes the offset, not the zone label. Regex generation supports Unicode properties, numbered captures and assertion checks. A bounded alphabet and 16 attempts limit synthesis. Each candidate must fully match the original pattern. No verified sample produces an explicit error, even for some satisfiable patterns.
+- Body generators accept both `rows[0].id` and `$.rows[0].id`. An implicit
+  root requires an ASCII letter or digit at the start of the path. Two paths
+  resolving to the same sequence of field and index steps are rejected.
 - `verify_messages(source, handler, generation~)` preflights all messages.
   Supply a generation stream only for generated contracts. Prepare and
   Release receive a state name and parameters. Produce receives the description

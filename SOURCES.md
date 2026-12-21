@@ -1,5 +1,10 @@
 # Sources and licenses
 
+- The implicit generator root regression follows the [Pact Rust V3 message
+  fixture](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/rust/pact_matching/tests/v3-message-pact-generators.json)
+  and [path parser](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/rust/pact_models/src/path_exp.rs)
+  (MIT). The tests use synthetic message fragments and check alias conflicts.
+
 - Implementation and synthetic test contracts are authored for this project,
   Apache-2.0. No production adoption or production capture is claimed.
 - Earlier versions of `json.mbt` adapted the duplicate-key scanner from MetricStitch commit

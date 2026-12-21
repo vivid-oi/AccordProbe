@@ -321,18 +321,24 @@ pub fn Generation::generate(
       "header" => "headers"
       _ => cat
     }
+    let seen : Map[Array[Step], String] = Map([])
     for key, rule in rules {
       let at = base + "/" + pointer(key)
       let target = req(m, field, "")
       if cat == "body" {
-        m[field] = self.rewrite(
-          target,
-          parse_path(key, at),
-          0,
-          rule,
-          at,
-          budget,
-        )
+        let path = if re"^[a-zA-Z0-9]".execute(key) is Some(_) {
+          "$." + key
+        } else {
+          key
+        }
+        let steps = parse_path(path, at)
+        if seen.get(steps) is Some(first) {
+          raise Invalid(
+            at + ": duplicate generator target, first seen at " + first,
+          )
+        }
+        seen[steps] = at
+        m[field] = self.rewrite(target, steps, 0, rule, at, budget)
       } else {
         guard target is Object(values) && values.get(key) is Some(old) else {
           raise Invalid(at + ": missing target")
