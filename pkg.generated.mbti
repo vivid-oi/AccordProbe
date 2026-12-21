@@ -19,6 +19,8 @@ pub fn prepare_exchange(String, String) -> Exchange raise ContractError
 
 pub async fn verify_messages(String, async (MessageAction) -> String, generation? : Generation) -> Array[Mismatch] raise ContractError
 
+pub async fn verify_provider(String, async (Exchange) -> Array[Mismatch], hook? : async (String, @json.Json, Bool) -> String, seed? : Bytes, now? : String) -> Verification raise ContractError
+
 // Errors
 pub suberror ContractError {
   Invalid(String)
@@ -101,6 +103,13 @@ pub fn Session::exit_code(Self) -> Int32
 pub fn Session::junit(Self) -> String raise ContractError
 pub fn Session::new(Contract) -> Self
 pub fn Session::report(Self) -> @json.Json raise ContractError
+
+pub struct Verification {
+  code : Int32
+  // private fields
+}
+pub fn Verification::junit(Self) -> String
+pub fn Verification::report(Self) -> @json.Json
 
 // Type aliases
 

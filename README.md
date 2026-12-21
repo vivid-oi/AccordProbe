@@ -264,3 +264,5 @@ Sources and precise licensing are recorded in [SOURCES.md](SOURCES.md).
 ## Extended provider transport
 
 Call `prepare_exchange(request_json, response_json)` then `@runner.replay(origin, plan)` with the http package on Wasm or Native. Supports GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS, JSON, UTF-8 text/XML and declared binary bodies. Common list headers are combined. Transport-managed and unsafe repeated request fields fail before dispatch. Response headers use the async client's normalized map. The existing CLI profile remains available. See examples/live for a PATCH loopback test.
+
+`@runner.provider(source, origin, state_url=url, now=clock)` replays a V3 HTTP document. Each setup hook may return an empty body or a JSON object. Keys feed request generators for one interaction only. Conflicts stop dispatch, cleanup runs in reverse and a cleanup failure blocks subsequent sends. Use a fixed ISO clock for temporal generation. Static examples are checked before setup. Dynamic generator validity is checked after setup and before dispatch. `Verification` exposes code, report() and junit().

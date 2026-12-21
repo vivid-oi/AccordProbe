@@ -55,10 +55,15 @@ pub fn Session::junit(self : Session) -> String raise ContractError {
     abort("compiled contract")
   }
   let suite = consumer + " -> " + provider
+  render_suite(suite, self.reports)
+}
+
+///|
+fn render_suite(suite : String, reports : Array[Json]) -> String {
   let mut failures = 0
   let mut errors = 0
   let cases = StringBuilder()
-  for report in self.reports {
+  for report in reports {
     guard report
       is {
         "description": String(description),
@@ -103,7 +108,7 @@ pub fn Session::junit(self : Session) -> String raise ContractError {
   write_xml_name(out, suite)
   out.write_string(
     "\" tests=\"" +
-    self.reports.length().to_string() +
+    reports.length().to_string() +
     "\" failures=\"" +
     failures.to_string() +
     "\" errors=\"" +

@@ -77,3 +77,47 @@ pub async fn replay(
   )
   plan.check(reply.code, reply.headers, reply.bytes)
 }
+
+///|
+async fn change_state(
+  url : String,
+  name : String,
+  params : Json,
+  setup : Bool,
+) -> String {
+  let (host, path) = url_parts(url)
+  let payload : Json = {
+    "action": if setup {
+      "setup"
+    } else {
+      "teardown"
+    },
+    "state": name,
+    "params": params,
+  }
+  let (code, _, body) = exchange(host, path, Some(payload.stringify()))
+  guard code >= 200 && code < 300 else { fail("state change failed") }
+  body
+}
+
+///|
+pub async fn provider(
+  source : String,
+  origin : String,
+  state_url? : String,
+  now~ : String = "",
+) -> @accordprobe.Verification {
+  let (_, path) = url_parts(origin)
+  guard path == "/" else { fail("expected provider origin") }
+  if state_url is Some(url) {
+    ignore(url_parts(url))
+    @accordprobe.verify_provider(
+      source,
+      plan => replay(origin, plan),
+      hook=(name, params, setup) => change_state(url, name, params, setup),
+      now~,
+    )
+  } else {
+    @accordprobe.verify_provider(source, plan => replay(origin, plan), now~)
+  }
+}
