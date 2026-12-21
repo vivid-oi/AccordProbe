@@ -17,6 +17,8 @@ pub fn parse_json(String) -> @json.Json raise ContractError
 
 pub fn prepare_exchange(String, String) -> Exchange raise ContractError
 
+pub async fn verify_delivery(String, async (@json.Json) -> (String, String, Bytes), now? : String) -> Verification raise ContractError
+
 pub async fn verify_messages(String, async (MessageAction) -> String, generation? : Generation) -> Array[Mismatch] raise ContractError
 
 pub async fn verify_provider(String, async (Exchange) -> Array[Mismatch], hook? : async (String, @json.Json, Bool) -> String, seed? : Bytes, now? : String) -> Verification raise ContractError

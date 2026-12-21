@@ -32,7 +32,39 @@ async fn main {
           let mut code = 200
           let mut text = "{}"
           let mut media_type = "application/json"
-          if request.path == "/wire" && request.meth == Patch {
+          if request.path == "/message" && request.meth == Post {
+            guard body.read_all().json()
+              is {
+                "description": "order paid",
+                "providerStates": [{ "name": "paid", .. }],
+                ..
+              } else {
+              fail("message POST")
+            }
+            connection.send_response(
+              200,
+              "ok",
+              extra_headers=Map([
+                (
+                  @wire.CaseInsensitiveString("content-type"),
+                  "application/json",
+                ),
+                (
+                  @wire.CaseInsensitiveString("pact-message-metadata"),
+                  "eyJ0b3BpYyI6Im9yZGVycyJ9",
+                ),
+              ]),
+            )
+            connection.write(
+              if broken {
+                "{\"id\":9,\"state\":\"void\"}"
+              } else {
+                "{\"id\":9,\"state\":\"paid\"}"
+              },
+            )
+            connection.end_response()
+            return
+          } else if request.path == "/wire" && request.meth == Patch {
             guard body.read_all().json() is { "n": Number(5.0, ..), .. } &&
               request.headers.get(@wire.CaseInsensitiveString("x-test")) ==
               Some("ok") else {
@@ -159,6 +191,31 @@ async fn main {
       "{\"status\":200,\"body\":{\"n\":6}}",
     )
     assert_eq(@runner.replay(origin, wire_case), [])
+    for invalid in [false, true, false] {
+      broken = invalid
+      let msg = @shell.Cmd(moon, [
+        "run",
+        "--target",
+        target,
+        "cmd/probe",
+        "--",
+        "--messages",
+        "examples/paid-message.json",
+        origin + "/message",
+        "--format",
+        "junit",
+      ]).output()
+      assert_eq(
+        msg.exit_code(),
+        if invalid {
+          1
+        } else {
+          0
+        },
+        msg=msg.stdout() + msg.stderr(),
+      )
+      assert_eq(msg.stdout().contains("/messages/0/contents/state"), invalid)
+    }
     let inspected = @shell.Cmd(moon, [
       "run", "--target", target, "cmd/probe", "--", "--inspect", "examples/create-order.pact.json",
     ]).output()

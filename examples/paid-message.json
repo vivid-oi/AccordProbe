@@ -1,0 +1,12 @@
+{
+  "consumer": {"name":"billing"},
+  "provider": {"name":"orders"},
+  "metadata": {"pactSpecification":{"version":"3.0.0"}},
+  "messages": [{
+    "description":"order paid",
+    "providerStates":[{"name":"paid","params":{"id":7}}],
+    "metadata":{"topic":"orders","contentType":"application/json"},
+    "contents":{"id":7,"state":"paid"},
+    "matchingRules":{"body":{"$.id":{"matchers":[{"match":"integer"}]}}}
+  }]
+}

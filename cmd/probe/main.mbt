@@ -8,7 +8,7 @@ extern "C" fn exit_process(code : Int32) -> Unit = "exit"
 fn exit_process(code : Int32) -> Unit = "moonbitlang/async" "runtime/exit"
 
 ///|
-async fn read_contract(path : String) -> @accordprobe.Contract {
+async fn read_source(path : String) -> String {
   let file = @fs.open(path[:], mode=ReadOnly)
   defer file.close()
   let chunks = @buffer.Buffer()
@@ -23,16 +23,56 @@ async fn read_contract(path : String) -> @accordprobe.Contract {
   let text = @utf8.decode(chunks.to_bytes()) catch {
     _ => fail("contract file is not valid UTF-8")
   }
-  @accordprobe.compile(text)
+  text
+}
+
+///|
+async fn read_contract(path : String) -> @accordprobe.Contract {
+  @accordprobe.compile(read_source(path))
 }
 
 ///|
 async fn execute() -> Int32 {
   let args = @env.args()
-  let usage = "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] [--format json|junit]\n       probe --inspect PACT.json"
+  let usage = "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] [--format json|junit]\n       probe --inspect PACT.json\n       probe --http|--messages PACT.json URL [--state URL] [--now CLOCK] [--format json|junit]"
   if args.length() == 2 && args[1] == "--help" {
     @stdio.stdout.write(usage + "\n")
     return 0
+  }
+  if args.get(1) is Some("--http" | "--messages") {
+    guard args.length() >= 4 else { fail(usage) }
+    let opts : Map[String, String] = Map([])
+    let mut i = 4
+    while i < args.length() {
+      let k = args[i]
+      guard ["--format", "--now", "--state"].contains(k) &&
+        !opts.contains(k) &&
+        args.get(i + 1) is Some(v) else {
+        fail(usage)
+      }
+      opts[k] = v
+      i += 2
+    }
+    let now = opts.get("--now").unwrap_or("")
+    let format = opts.get("--format").unwrap_or("json")
+    guard format == "json" || format == "junit" else { fail(usage) }
+    let source = read_source(args[2])
+    let result = if args[1] == "--messages" {
+      guard !opts.contains("--state") else {
+        fail("message endpoint receives providerStates directly")
+      }
+      @runner.messages(source, args[3], now~)
+    } else {
+      @runner.provider(source, args[3], state_url?=opts.get("--state"), now~)
+    }
+    @stdio.stdout.write(
+      if format == "junit" {
+        result.junit()
+      } else {
+        result.report().stringify() + "\n"
+      },
+    )
+    return result.code
   }
   if args.get(1) == Some("--inspect") {
     if args.length() != 3 {

@@ -121,3 +121,33 @@ pub async fn provider(
     @accordprobe.verify_provider(source, plan => replay(origin, plan), now~)
   }
 }
+
+///|
+pub async fn messages(
+  source : String,
+  url : String,
+  now~ : String = "",
+) -> @accordprobe.Verification {
+  let (host, path) = url_parts(url)
+  @accordprobe.verify_delivery(
+    source,
+    async fn(post) {
+      let response = transfer(
+        host,
+        "POST",
+        path,
+        { "content-type": "application/json" },
+        Some(@utf8.encode(post.stringify())),
+      )
+      guard response.code >= 200 && response.code < 300 else {
+        fail("message endpoint failed")
+      }
+      (
+        response.headers.get("content-type").unwrap_or(""),
+        response.headers.get("pact-message-metadata").unwrap_or(""),
+        response.bytes,
+      )
+    },
+    now~,
+  )
+}

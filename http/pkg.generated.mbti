@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub async fn messages(String, String, now? : String) -> @accordprobe.Verification
+
 pub async fn provider(String, String, state_url? : String, now? : String) -> @accordprobe.Verification
 
 pub async fn replay(String, @accordprobe.Exchange) -> Array[@accordprobe.Mismatch]

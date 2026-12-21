@@ -266,3 +266,13 @@ Sources and precise licensing are recorded in [SOURCES.md](SOURCES.md).
 Call `prepare_exchange(request_json, response_json)` then `@runner.replay(origin, plan)` with the http package on Wasm or Native. Supports GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS, JSON, UTF-8 text/XML and declared binary bodies. Common list headers are combined. Transport-managed and unsafe repeated request fields fail before dispatch. Response headers use the async client's normalized map. The existing CLI profile remains available. See examples/live for a PATCH loopback test.
 
 `@runner.provider(source, origin, state_url=url, now=clock)` replays a V3 HTTP document. Each setup hook may return an empty body or a JSON object. Keys feed request generators for one interaction only. Conflicts stop dispatch, cleanup runs in reverse and a cleanup failure blocks subsequent sends. Use a fixed ISO clock for temporal generation. Static examples are checked before setup. Dynamic generator validity is checked after setup and before dispatch. `Verification` exposes code, report() and junit().
+
+### HTTP and asynchronous CLI
+
+```sh
+moon run --target wasm cmd/probe -- --http examples/order.pact.json http://localhost:8080 --state http://localhost:8080/state
+moon run --target wasm cmd/probe -- --messages examples/paid-message.json http://localhost:8080/message --format junit
+moon run --target wasm examples/live -- moon wasm
+```
+
+The last command runs a self-contained provider with a passing, failing and recovered message. The message endpoint receives a POST containing description and providerStates. Return the raw message body, Content-Type and optional Pact-Message-Metadata (standard Base64 of a JSON object). State parameters supply generator context. Both modes accept --now and --format json or junit. Exit 0 means success, 1 mismatch, 2 invalid input or execution error.
