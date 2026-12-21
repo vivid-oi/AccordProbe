@@ -167,10 +167,14 @@ fn compare_parts(
   )
   let out = []
   let mut media = ""
+  let mut actual_media = ""
   if kind is Message {
     let metadata = metadata_of(e, "/expected")
     if metadata.get("contentType") is Some(String(t)) {
-      media = t.to_lower()
+      media = t
+      if metadata_of(a, "/actual").get("contentType") is Some(String(value)) {
+        actual_media = value
+      }
     }
     category_values(
       metadata_of(e, "/expected"),
@@ -196,7 +200,10 @@ fn compare_parts(
       out,
     )
     if h.get("content-type") is Some(String(s) | [String(s)]) {
-      media = s.to_lower()
+      media = s
+      if ah.get("content-type") is Some(String(t) | [String(t)]) {
+        actual_media = t
+      }
     }
     if kind is Request ||
       e.contains("method") ||
@@ -244,7 +251,19 @@ fn compare_parts(
     }
     return out
   }
-  let mime = media.split(";").collect()[0].trim().to_owned()
+  let mime = media_name(media)
+  if mime == "multipart/form-data" {
+    let left = form_data(media, form_bytes(body, media, path))
+    let groups = compile_matchers(left, body_rules, "/matchingRules/body")
+    if a.get(key) is Some(v) && media_name(actual_media) == mime {
+      let right = form_data(actual_media, form_bytes(v, actual_media, path))
+      compare(left, right, path, groups, out, strict=true)
+    } else {
+      out.push({ path, reason: "missing multipart body or media type", })
+    }
+    return out
+  }
+  media = media.to_lower()
   if binary_media(mime) {
     binary_part(body, a.get(key), body_rules, path, out)
     return out

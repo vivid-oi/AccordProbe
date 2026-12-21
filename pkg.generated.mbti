@@ -9,6 +9,8 @@ import {
 // Values
 pub fn compile(String) -> Contract raise ContractError
 
+pub fn form_data(String, Bytes) -> @json.Json raise ContractError
+
 pub fn match_binary(Bytes, Bytes, content_type? : String) -> Array[Mismatch] raise ContractError
 
 pub fn match_part(Part, String, String) -> Array[Mismatch] raise ContractError

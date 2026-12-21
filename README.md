@@ -276,3 +276,7 @@ moon run --target wasm examples/live -- moon wasm
 ```
 
 The last command runs a self-contained provider with a passing, failing and recovered message. The message endpoint receives a POST containing description and providerStates. Return the raw message body, Content-Type and optional Pact-Message-Metadata (standard Base64 of a JSON object). State parameters supply generator context. Both modes accept --now and --format json or junit. Exit 0 means success, 1 mismatch, 2 invalid input or execution error.
+
+### Multipart forms
+
+`form_data(content_type, bytes)` returns arrays by field name in occurrence order. `--http` and `match_part` accept multipart/form-data as CRLF text beginning with -- or padded Base64. Match `$.tag[0].value` or `$.photo[0].attributes.filename`. Files use Base64 values. The header boundary is compared literally. Limits are 1 MB, 256 parts, 8192 header bytes per part and a 70-character boundary. Nested forms, preambles, epilogues and transfer encodings are rejected. See multipart_test.mbt.

@@ -25,6 +25,9 @@ fn encode_payload(
   path : String,
 ) -> Bytes raise ContractError {
   let t = media_name(media)
+  if t == "multipart/form-data" {
+    return form_bytes(body, media, path)
+  }
   if binary_media(t) {
     return decode_binary(body, path)
   }
@@ -45,6 +48,9 @@ fn decode_payload(
   path : String,
 ) -> Json raise ContractError {
   let t = media_name(media)
+  if t == "multipart/form-data" {
+    return Json(@base64.encode(data))
+  }
   if binary_media(t) {
     return Json(@base64.encode(data))
   }
