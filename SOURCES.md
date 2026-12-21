@@ -62,3 +62,7 @@
   and [caijiewei295/tzif-engine 0.1.0](https://mooncakes.io/docs/caijiewei295/tzif-engine)
   (Apache-2.0) provide IANA time zone data access and transition resolution.
   The clock, nested upload, header and regex regression inputs are synthetic project tests.
+- The two dictionary comparisons use the rule layout of the
+  [Pact V3 values fixture](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/compatibility-suite/pact-compatibility-suite/fixtures/values-matcher-v3.json)
+  and the [reference map comparison](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/rust/pact_matching/src/matchingrules.rs)
+  as behavioral references (MIT). Payloads and MoonBit implementation are local.

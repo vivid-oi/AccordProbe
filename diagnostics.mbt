@@ -2,6 +2,7 @@
 fn rule_kind(rule : BodyRule) -> String {
   match rule {
     Like(_, _) => "type"
+    MapValues => "values"
     Equal => "equality"
     RegexText(_, _) => "regex"
     Calendar(_) => "calendar"

@@ -164,7 +164,10 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   HTTP size and UTF-8 checks apply to all responses.
 - Literal matching: object expected members are required, extra members allowed
   for nonempty expected objects; an empty example requires an empty actual object;
-  literal arrays retain exact length and order. Rules use quoted or dotted keys,
+  a direct `values` matcher on a dictionary instead checks the actual entries.
+  Shared keys use their own examples. New keys use the lexically first example.
+  Pair with `$.*` and `type` to accept changing keys with typed values.
+  Literal arrays retain exact length and order. Rules use quoted or dotted keys,
   indices, `.*` and `[*]`. Exact segments score twice a wildcard. Ties
   favor the longer path then declaration order. Groups support AND and OR.
   Type rules cascade into nested objects and repeat examples for longer arrays.

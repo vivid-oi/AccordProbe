@@ -42,8 +42,38 @@ fn examples() -> Array[Example] {
       },
     },
   }
+  let dictionary : Json = {
+    "status": 200,
+    "body": { "sample": 42 },
+    "matchingRules": {
+      "body": {
+        "$": { "combine": "AND", "matchers": [{ "match": "values" }] },
+        "$.*": { "combine": "AND", "matchers": [{ "match": "type" }] },
+      },
+    },
+  }
   let list_request : Json = { "method": "GET", "path": "/list" }
   [
+    {
+      name: "map values permit new keys",
+      request: list_request,
+      response: dictionary,
+      actual_path: "/list",
+      status: 200,
+      content_type: "application/json",
+      body: "{\"other\":1,\"extra\":2}",
+      mismatch_path: None,
+    },
+    {
+      name: "map values validate every new key",
+      request: list_request,
+      response: dictionary,
+      actual_path: "/list",
+      status: 200,
+      content_type: "application/json",
+      body: "{\"other\":1,\"extra\":false}",
+      mismatch_path: Some("/body/extra"),
+    },
     {
       name: "omitted body accepts empty 204",
       request: { "method": "GET", "path": "/empty" },

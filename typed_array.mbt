@@ -32,7 +32,7 @@ fn test_rule(
         | (Null, Null) => ()
         _ => return Some("type differs")
       }
-    Equal =>
+    MapValues | Equal =>
       match (expected, actual) {
         (Number(_, repr=Some(a)), Number(_, repr=Some(b))) =>
           if !equal_numeric_literals(a, b) {
@@ -134,6 +134,7 @@ fn Comparison::visit(
   }
   let group = self.index.select(self.steps)
   let mut repeated = false
+  let mut values = false
   if group is Some(g) {
     let mut failure = None
     for rule in g.rules {
@@ -144,6 +145,11 @@ fn Comparison::visit(
         g.steps.length() == self.steps.length(),
         path,
       )
+      if rule is MapValues &&
+        g.steps.length() == self.steps.length() &&
+        result is None {
+        values = true
+      }
       if rule is Like(_, _) && (!g.any || result is None) {
         repeated = true
       }
@@ -171,6 +177,28 @@ fn Comparison::visit(
   }
   match (expected, actual) {
     (Object(e), Object(a)) => {
+      if values {
+        if e.is_empty() {
+          return
+        }
+        let examples = e.keys().collect()
+        examples.sort_by((x, y) => x.lexical_compare(y))
+        let names = a.keys().collect()
+        guard names.length() <= self.remaining else {
+          raise Invalid(path + ": exceeds field comparison budget")
+        }
+        names.sort_by((x, y) => x.lexical_compare(y))
+        for k in names {
+          self.steps.push(Field(k))
+          self.visit(
+            e.get(k).unwrap_or(e[examples[0]]),
+            a[k],
+            path + "/" + pointer(k),
+          )
+          ignore(self.steps.pop())
+        }
+        return
+      }
       if e.is_empty() && !a.is_empty() && !repeated {
         self.out.push({ path, reason: "expected empty object", })
       }

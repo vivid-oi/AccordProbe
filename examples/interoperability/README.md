@@ -18,7 +18,7 @@ fails, and the AccordProbe JSON report identifies `/body/state`.
 
 The differential cases run both executables with the same Pact and HTTP response.
 They cover an omitted or empty body, a JSON null field, scalar type matching,
-array cardinality, response media type, repeated query values, regex, numeric
+dictionary values with renamed keys and one bad value, array cardinality, response media type, repeated query values, regex, numeric
 type distinctions and decimal equality. The runner
 checks the exit status, actual HTTP request and both structured reports. A
 process failure without a verification report fails the test. The GitHub

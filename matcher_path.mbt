@@ -123,6 +123,7 @@ fn targets(body : Json, steps : Array[Step]) -> Array[Json] {
 
 ///|
 priv enum BodyRule {
+  MapValues
   Like(Int32?, Int32?)
   Equal
   RegexText(@moonregex.Pattern, Bool)
@@ -229,6 +230,7 @@ fn compile_group(
         ignore(object(item, ["match"], p))
         rules.push(
           match kind {
+            "values" => MapValues
             "equality" => Equal
             "integer" | "decimal" | "number" => Numeric(kind)
             "null" => NullValue
