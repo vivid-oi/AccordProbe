@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub async fn replay(String, @accordprobe.Exchange) -> Array[@accordprobe.Mismatch]
+
 pub async fn verify(@accordprobe.Contract, String, state_url? : String) -> @accordprobe.Session
 
 // Errors

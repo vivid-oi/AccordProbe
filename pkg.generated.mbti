@@ -15,6 +15,8 @@ pub fn match_part(Part, String, String) -> Array[Mismatch] raise ContractError
 
 pub fn parse_json(String) -> @json.Json raise ContractError
 
+pub fn prepare_exchange(String, String) -> Exchange raise ContractError
+
 pub async fn verify_messages(String, async (MessageAction) -> String, generation? : Generation) -> Array[Mismatch] raise ContractError
 
 // Errors
@@ -47,6 +49,15 @@ pub(all) enum Event {
   Response(Int32, String, String)
   Failed(String)
 }
+
+pub struct Exchange {
+  verb : String
+  target : String
+  payload : Bytes?
+  // private fields
+}
+pub fn Exchange::check(Self, Int32, Map[String, String], Bytes) -> Array[Mismatch] raise ContractError
+pub fn Exchange::request_headers(Self) -> Map[String, String]
 
 pub struct Generation {
   // private fields

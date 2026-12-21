@@ -1,0 +1,216 @@
+///|
+/// Validated request for a single provider origin.
+pub struct Exchange {
+  verb : String
+  target : String
+  priv headers : Map[String, String]
+  payload : Bytes?
+  priv expected : Json
+}
+
+///|
+fn media_name(raw : String) -> String {
+  raw.split(";").collect()[0].trim().to_owned().to_lower()
+}
+
+///|
+fn json_type(t : String) -> Bool {
+  t == "" || t == "application/json" || t.has_suffix("+json")
+}
+
+///|
+fn encode_payload(
+  body : Json,
+  media : String,
+  path : String,
+) -> Bytes raise ContractError {
+  let t = media_name(media)
+  if binary_media(t) {
+    return decode_binary(body, path)
+  }
+  if json_type(t) {
+    return @utf8.encode(body.stringify())
+  }
+  if t.has_prefix("text/") || t == "application/xml" || t.has_suffix("+xml") {
+    guard body is String(s) else { raise Invalid(path + ": expected text") }
+    return @utf8.encode(s)
+  }
+  raise Invalid(path + ": unsupported media type " + t)
+}
+
+///|
+fn decode_payload(
+  data : Bytes,
+  media : String,
+  path : String,
+) -> Json raise ContractError {
+  let t = media_name(media)
+  if binary_media(t) {
+    return Json(@base64.encode(data))
+  }
+  let text = @utf8.decode(data) catch {
+    _ => raise Invalid(path + ": invalid UTF-8")
+  }
+  if json_type(t) {
+    return parse_json(text) catch {
+      Invalid(s) => raise Invalid(path + ": " + s)
+    }
+  }
+  if t.has_prefix("text/") || t == "application/xml" || t.has_suffix("+xml") {
+    return Json(text)
+  }
+  raise Invalid(path + ": unsupported media type " + t)
+}
+
+///|
+fn wire_headers(
+  request : Map[String, Json],
+) -> Map[String, String] raise ContractError {
+  let result = Map([])
+  let fields = lower_keys(
+    fields_of(request, "headers", "/request"),
+    "/request/headers",
+  )
+  for key, value in fields {
+    let at = "/request/headers/" + pointer(key)
+    guard re"^[a-z0-9!#$%&'*+.^_|~\-]+$".execute(key) is Some(_) else {
+      raise Invalid(at + ": invalid header name")
+    }
+    if [
+        "host", "content-length", "transfer-encoding", "connection", "upgrade", "expect",
+        "trailer", "proxy-authorization",
+      ].contains(key) {
+      raise Invalid(at + ": transport-managed header")
+    }
+    let values = string_list(value, at)
+    if values.is_empty() ||
+      values.any(s => s.to_array().any(c => c < ' ' || c > '~')) {
+      raise Invalid(at + ": expected printable ASCII values")
+    }
+    if values.length() > 1 &&
+      ![
+        "accept", "accept-language", "accept-encoding", "cache-control", "cookie",
+        "via", "link", "if-match", "if-none-match",
+      ].contains(key) {
+      raise Invalid(at + ": cannot safely combine repeated lines")
+    }
+    result[key] = values.join(if key == "cookie" { "; " } else { ", " })
+  }
+  result
+}
+
+///|
+/// Build one exchange from two Pact fragments. Use a new exchange per request.
+pub fn prepare_exchange(
+  request : String,
+  response : String,
+) -> Exchange raise ContractError {
+  let raw = parse_json(request)
+  let r = object(
+    raw,
+    ["method", "path", "headers", "query", "body", "matchingRules"],
+    "/request",
+  )
+  let verb = required_string(r, "method", "/request").to_upper()
+  guard ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].contains(
+    verb,
+  ) else {
+    raise Invalid("/request/method: unsupported method")
+  }
+  let target = compile_target(r, "/request")
+  guard target.length() <= 8192 else {
+    raise Invalid("/request/path: exceeds 8192 units")
+  }
+  let headers = wire_headers(r)
+  if r.contains("matchingRules") {
+    let literal = r.copy()
+    literal.remove("matchingRules")
+    ignore(compare_parts(Request, raw, Json(literal)))
+  }
+  let payload = match r.get("body") {
+    Some(v) => {
+      if verb == "HEAD" {
+        raise Invalid("/request/body: HEAD cannot carry a payload")
+      }
+      if !headers.contains("content-type") {
+        headers["content-type"] = "application/json"
+      }
+      let data = encode_payload(v, headers["content-type"], "/request/body")
+      if data.length() > 1000000 {
+        raise Invalid("/request/body: exceeds 1 MB")
+      }
+      Some(data)
+    }
+    None => None
+  }
+  let expected = parse_json(response)
+  let res = object(
+    expected,
+    ["status", "headers", "body", "matchingRules"],
+    "/response",
+  )
+  let status = req(res, "status", "/response")
+  guard status is Number(n, ..) &&
+    !is_decimal(status) &&
+    n >= 100.0 &&
+    n <= 599.0 else {
+    raise Invalid("/response/status: expected 100..599")
+  }
+  if verb == "HEAD" && res.contains("body") {
+    raise Invalid("/response/body: HEAD has no response body")
+  }
+  let sample = res.copy()
+  sample.remove("matchingRules")
+  ignore(compare_parts(ResponsePart, expected, Json(sample)))
+  { verb, target, headers, payload, expected, }
+}
+
+///|
+/// Match the received status, headers and bytes without serializing the transport.
+pub fn Exchange::check(
+  self : Exchange,
+  status : Int32,
+  headers : Map[String, String],
+  data : Bytes,
+) -> Array[Mismatch] raise ContractError {
+  guard self.expected is Object(res) else { abort("compiled response") }
+  if data.length() > 1000000 {
+    raise Invalid("/body: exceeds 1 MB")
+  }
+  let actual : Map[String, Json] = {
+    "status": Json(status),
+    "headers": Json(headers),
+  }
+  if res.get("body") is Some(_) {
+    let fields = lower_keys(
+      fields_of(res, "headers", "/response"),
+      "/response/headers",
+    )
+    let media = match fields.get("content-type") {
+      Some(String(s) | [String(s)]) => s
+      None => ""
+      _ =>
+        raise Invalid(
+          "/response/headers/content-type: expected single media type",
+        )
+    }
+    if data.is_empty() && json_type(media_name(media)) {
+      let copy = res.copy()
+      copy.remove("body")
+      let rs = fields_of(res, "matchingRules", "/response").copy()
+      rs.remove("body")
+      copy["matchingRules"] = Json(rs)
+      let errors = compare_parts(ResponsePart, Json(copy), Json(actual))
+      errors.push({ path: "/body", reason: "missing JSON body", })
+      return errors
+    }
+
+    actual["body"] = decode_payload(data, media, "/body")
+  }
+  compare_parts(ResponsePart, self.expected, Json(actual))
+}
+
+///|
+pub fn Exchange::request_headers(self : Exchange) -> Map[String, String] {
+  self.headers.copy()
+}

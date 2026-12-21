@@ -32,7 +32,14 @@ async fn main {
           let mut code = 200
           let mut text = "{}"
           let mut media_type = "application/json"
-          if request.path == "/state" && request.meth == Post {
+          if request.path == "/wire" && request.meth == Patch {
+            guard body.read_all().json() is { "n": Number(5.0, ..), .. } &&
+              request.headers.get(@wire.CaseInsensitiveString("x-test")) ==
+              Some("ok") else {
+              fail("wire payload")
+            }
+            text = "{\"n\":6}"
+          } else if request.path == "/state" && request.meth == Post {
             let data = body.read_all().json()
             guard data
               is {
@@ -147,6 +154,11 @@ async fn main {
       )
     })
     defer task.cancel()
+    let wire_case = @accordprobe.prepare_exchange(
+      "{\"method\":\"PATCH\",\"path\":\"/wire\",\"headers\":{\"X-Test\":\"ok\"},\"body\":{\"n\":5}}",
+      "{\"status\":200,\"body\":{\"n\":6}}",
+    )
+    assert_eq(@runner.replay(origin, wire_case), [])
     let inspected = @shell.Cmd(moon, [
       "run", "--target", target, "cmd/probe", "--", "--inspect", "examples/create-order.pact.json",
     ]).output()
