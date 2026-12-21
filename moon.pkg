@@ -8,3 +8,7 @@ import {
   "Milky2018/xml",
   "moonbitlang/core/random",
 }
+
+import {
+  "moonbitlang/core/bench",
+} for "wbtest"

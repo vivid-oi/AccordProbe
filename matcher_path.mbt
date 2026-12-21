@@ -1,5 +1,5 @@
 ///|
-#derive(Eq)
+#derive(Eq, Hash)
 priv enum Step {
   Field(String)
   Index(Int32)

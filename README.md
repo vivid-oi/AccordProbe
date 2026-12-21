@@ -280,3 +280,7 @@ The last command runs a self-contained provider with a passing, failing and reco
 ### Multipart forms
 
 `form_data(content_type, bytes)` returns arrays by field name in occurrence order. `--http` and `match_part` accept multipart/form-data as CRLF text beginning with -- or padded Base64. Match `$.tag[0].value` or `$.photo[0].attributes.filename`. Files use Base64 values. The header boundary is compared literally. Limits are 1 MB, 256 parts, 8192 header bytes per part and a 70-character boundary. Nested forms, preambles, epilogues and transfer encodings are rejected. See multipart_test.mbt.
+
+## Rule lookup
+
+Compiled contracts retain a trie with distinct field, index and wildcard edges. Lookup ranks matching prefixes by exact segment count, depth and declaration order. Run `moon bench --target wasm` for a lookup-only comparison on 252 rules. The regression suite compares 8,450 concrete paths against the linear selector.

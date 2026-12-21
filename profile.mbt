@@ -6,7 +6,7 @@ pub suberror ContractError {
 ///|
 pub struct Contract {
   priv source : Json
-  priv matchers : Array[Array[Group]]
+  priv matchers : Array[RuleIndex]
   priv requests : Array[RequestExample]
   priv response_media : Array[JsonMedia?]
 }
@@ -139,7 +139,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
     raise Invalid("/interactions: requires 1..256 interactions")
   }
   let seen : Map[String, Bool] = Map([])
-  let compiled : Array[Array[Group]] = []
+  let compiled : Array[RuleIndex] = []
   let requests : Array[RequestExample] = []
   let response_media : Array[JsonMedia?] = []
   for index, item in items {
@@ -184,14 +184,16 @@ pub fn compile(source : String) -> Contract raise ContractError {
     let body_rules = rules(response, rule_path)
     match response.get("body") {
       Some(body) =>
-        compiled.push(compile_matchers(body, body_rules, rule_path + "/body"))
+        compiled.push(
+          rule_index(compile_matchers(body, body_rules, rule_path + "/body")),
+        )
       None => {
         if !body_rules.is_empty() {
           raise Invalid(
             response_path + "/body: matching rules require an example body",
           )
         }
-        compiled.push([])
+        compiled.push(rule_index([]))
       }
     }
     if i.get("providerStates") is Some(states) {
@@ -289,7 +291,7 @@ pub fn Contract::match_response(
         Invalid(reason) =>
           raise Invalid("/interactions/\{index}/response/body: " + reason)
       }
-      compare(expected, actual, "/body", self.matchers[index], out)
+      compare_indexed(expected, actual, "/body", self.matchers[index], out)
     }
   }
   out

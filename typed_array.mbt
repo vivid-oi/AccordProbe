@@ -89,7 +89,7 @@ fn test_rule(
 
 ///|
 priv struct Comparison {
-  groups : Array[Group]
+  index : RuleIndex
   strict : Bool
   out : Array[Mismatch]
   steps : Array[Step]
@@ -105,7 +105,19 @@ fn compare(
   out : Array[Mismatch],
   strict~ : Bool = false,
 ) -> Unit raise ContractError {
-  let ctx : Comparison = { groups, strict, out, steps: [], remaining: 100000, }
+  compare_indexed(expected, actual, path, rule_index(groups), out, strict~)
+}
+
+///|
+fn compare_indexed(
+  expected : Json,
+  actual : Json,
+  path : String,
+  index : RuleIndex,
+  out : Array[Mismatch],
+  strict~ : Bool = false,
+) -> Unit raise ContractError {
+  let ctx : Comparison = { index, strict, out, steps: [], remaining: 100000, }
   ctx.visit(expected, actual, path)
 }
 
@@ -120,7 +132,7 @@ fn Comparison::visit(
   if self.remaining < 0 {
     raise Invalid(path + ": exceeds 100000 comparisons")
   }
-  let group = best_group(self.groups, self.steps)
+  let group = self.index.select(self.steps)
   let mut repeated = false
   if group is Some(g) {
     let mut failure = None
@@ -184,13 +196,13 @@ fn Comparison::visit(
           }
         }
       }
-      if !e.is_empty() && (self.strict || !self.groups.is_empty()) {
+      if !e.is_empty() && (self.strict || !self.index.groups.is_empty()) {
         let extras = a.keys().filter(k => !e.contains(k)).collect()
         extras.sort_by((x, y) => x.lexical_compare(y))
         for k in extras {
           self.steps.push(Field(k))
           let next = path + "/" + pointer(k)
-          if best_group(self.groups, self.steps) is Some(g) &&
+          if self.index.select(self.steps) is Some(g) &&
             g.steps.length() == self.steps.length() &&
             g.steps.last() is Some(AnyField) {
             self.visit(e[keys[0]], a[k], next)

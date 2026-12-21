@@ -108,7 +108,13 @@ fn xml_compare(
     expected["#text"] = Json(e.text)
     actual["#text"] = Json(a.text)
   }
-  let ctx : Comparison = { groups, strict, out, steps, remaining: budget.val, }
+  let ctx : Comparison = {
+    index: rule_index(groups),
+    strict,
+    out,
+    steps,
+    remaining: budget.val,
+  }
   for k, v in expected {
     let p = path + "/" + pointer(k)
     if actual.get(k) is Some(value) {
