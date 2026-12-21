@@ -30,9 +30,9 @@ The runner disables Pact telemetry and uses no broker or external provider.
 
 | Case | AccordProbe | Pact Verifier v1.5.2 |
 | --- | --- | --- |
-| Expected `charset=utf-8`, actual `Charset=UTF-8` | Pass | Header mismatch |
+| Expected `charset=utf-8`, actual `Charset=UTF-8` | Header mismatch | Header mismatch |
 
 This case asserts each verdict explicitly. A changed verdict on either side
-fails CI, including when a future reference version resolves the difference.
+fails CI, so a version upgrade requires review.
 
 The extended CLI batch adds 100 reproducible HTTP interactions across integer, number, regex, boolean type and string type. Each family has ten positive and ten negative instances. Both runners send requests to the same provider. Results join by unique description. The check fails on missing, duplicate or unexpected rows, execution errors, a wrong mismatch path or a verdict change. A per-row disagreement prints the isolated synthetic interaction and actual body. This reduces a batch to one case without minimizing individual payloads.

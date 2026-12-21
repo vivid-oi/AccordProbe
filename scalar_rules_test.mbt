@@ -93,7 +93,7 @@ test "regex compilation rejects malformed and unsupported forms" {
     pattern in [
       "(",
       "\\1",
-      "(?=a)",
+      "(?=a",
       "((a{32}){32}){32}",
       "[[a]]",
       "[a&&b]",
@@ -112,4 +112,36 @@ test "regex compilation rejects malformed and unsupported forms" {
     assert_true((Some(response_contract(response)) catch { _ => None }) is None)
   }
   assert_eq(@accordprobe.compile(fixture()).count(), 1)
+}
+
+///|
+test "assertions, flags and capture references constrain provider strings" {
+  for
+    (pattern, yes, no) in [
+      ("^(?=ab)a", "ab", "ac"),
+      ("^(?!bad).", "ok", "bad"),
+      ("(?<=a)b", "ab", "bb"),
+      ("(?<!x)b", "ab", "xb"),
+      ("^([a-z]+)-\\1$", "xy-xy", "xy-xx"),
+      ("(?s)^a.b$", "a\nb", "ab"),
+      ("(?m)^b$", "a\nb", "ab"),
+    ] {
+    let example : Json = {
+      "body": yes,
+      "matchingRules": {
+        "body": {
+          "$": { "matchers": [{ "match": "regex", "regex": pattern }] },
+        },
+      },
+    }
+    let plan = response_contract(example)
+    assert_true(
+      plan.match_response(0, 200, "", Json(yes).stringify()).is_empty(),
+      msg=pattern,
+    )
+    assert_false(
+      plan.match_response(0, 200, "", Json(no).stringify()).is_empty(),
+      msg=pattern,
+    )
+  }
 }

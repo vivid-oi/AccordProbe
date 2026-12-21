@@ -18,9 +18,21 @@ generators and provider message callbacks. The [matrix](matrix.md) reports
 and message contracts from Pact JS. The library now checks Unicode property classes, fixed-width temporal rules,
 relative fixed-offset clocks, repeated HTTP fields and binary signatures.
 The 226 fragment cases are supplemented by focused tests for these features.
-Remaining work includes the known charset parameter name case difference,
-full regex dialect parity, named zones and DST, additional media types,
-nested multipart and unrestricted HTTP field transport. Extended CLI modes now replay HTTP and asynchronous messages, including binary uploads and bounded flat forms. The differential suite includes 100 additional generated interactions.
+The charset parameter-name regression now requires matching verdicts.
+Extended CLI modes replay HTTP and asynchronous messages. The differential
+suite includes 100 additional generated interactions.
+
+| Additional coverage | Reproducible checks | Limits |
+| --- | --- | --- |
+| Lookaround, captures, flags | scalar_rules_test.mbt | Bounded matcher. Regex generation uses a smaller grammar. |
+| IANA offsets and DST | zone_test.mbt | Minute offsets, explicit clock, gap rejection. |
+| Nested uploads | nested_test.mbt | Eight levels, 256 total parts, literal boundary headers. |
+| Repeated fields | lines_test.mbt | Physical lines require a caller-provided transport. |
+| Additional binary media | binary_test.mbt | Opaque bytes or prefix checks only. |
+
+These are local regression checks. Full dialect, scalar coercion, generator and
+transport equivalence have not been established. The upstream fragment count
+is not a measure of complete provider compatibility.
 
 | Milestone | Deliverable | Acceptance evidence |
 | --- | --- | --- |

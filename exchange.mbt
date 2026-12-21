@@ -71,6 +71,7 @@ fn decode_payload(
 ///|
 fn wire_headers(
   request : Map[String, Json],
+  lines : Array[(String, String)]?,
 ) -> Map[String, String] raise ContractError {
   let result = Map([])
   let fields = lower_keys(
@@ -93,10 +94,25 @@ fn wire_headers(
       values.any(s => s.to_array().any(c => c < ' ' || c > '~')) {
       raise Invalid(at + ": expected printable ASCII values")
     }
+    if lines is Some(all) {
+      if values.length() > 1 &&
+        ["content-type", "authorization", "user-agent", "referer", "origin"].contains(
+          key,
+        ) {
+        raise Invalid(at + ": repeated singleton")
+      }
+      for v in values {
+        all.push((key, v))
+      }
+      if values.length() > 1 {
+        continue
+      }
+    }
     if values.length() > 1 &&
       ![
         "accept", "accept-language", "accept-encoding", "cache-control", "cookie",
-        "via", "link", "if-match", "if-none-match",
+        "via", "link", "accept-charset", "content-encoding", "content-language",
+        "allow", "if-match", "if-none-match",
       ].contains(key) {
       raise Invalid(at + ": cannot safely combine repeated lines")
     }
@@ -110,6 +126,39 @@ fn wire_headers(
 pub fn prepare_exchange(
   request : String,
   response : String,
+) -> Exchange raise ContractError {
+  build_exchange(request, response, None)
+}
+
+///|
+/// A caller-supplied transport must send each pair as a separate line.
+pub struct LineExchange {
+  verb : String
+  target : String
+  lines : Array[(String, String)]
+  payload : Bytes?
+  priv plan : Exchange
+}
+
+///|
+pub fn prepare_lines(
+  request : String,
+  response : String,
+) -> LineExchange raise ContractError {
+  let lines = []
+  let plan = build_exchange(request, response, Some(lines))
+  if plan.headers.get("content-type") is Some(t) &&
+    !lines.any(p => p.0 == "content-type") {
+    lines.push(("content-type", t))
+  }
+  { verb: plan.verb, target: plan.target, lines, payload: plan.payload, plan, }
+}
+
+///|
+fn build_exchange(
+  request : String,
+  response : String,
+  lines : Array[(String, String)]?,
 ) -> Exchange raise ContractError {
   let raw = parse_json(request)
   let r = object(
@@ -127,7 +176,7 @@ pub fn prepare_exchange(
   guard target.length() <= 8192 else {
     raise Invalid("/request/path: exceeds 8192 units")
   }
-  let headers = wire_headers(r)
+  let headers = wire_headers(r, lines)
   if r.contains("matchingRules") {
     let literal = r.copy()
     literal.remove("matchingRules")
@@ -179,13 +228,49 @@ pub fn Exchange::check(
   headers : Map[String, String],
   data : Bytes,
 ) -> Array[Mismatch] raise ContractError {
+  self.check_fields(status, Json(headers), data)
+}
+
+///|
+/// Preserve order within each case-insensitive response header.
+pub fn LineExchange::check(
+  self : LineExchange,
+  status : Int32,
+  lines : Array[(String, String)],
+  data : Bytes,
+) -> Array[Mismatch] raise ContractError {
+  let fields : Map[String, Array[String]] = Map([])
+  for i, p in lines {
+    let key = p.0.to_lower()
+    guard re"^[a-z0-9!#$%&'*+.^_|~\-]+$".execute(key) is Some(_) &&
+      !p.1.to_array().any(c => (c < ' ' && c != '\t') || c == '\u007f') else {
+      raise Invalid("/response/headers/\{i}: invalid field line")
+    }
+    if !fields.contains(key) {
+      fields[key] = []
+    }
+    if key == "content-type" && !fields[key].is_empty() {
+      raise Invalid("/response/headers/\{i}: duplicate Content-Type")
+    }
+    fields[key].push(p.1)
+  }
+  self.plan.check_fields(status, Json(fields), data)
+}
+
+///|
+fn Exchange::check_fields(
+  self : Exchange,
+  status : Int32,
+  headers : Json,
+  data : Bytes,
+) -> Array[Mismatch] raise ContractError {
   guard self.expected is Object(res) else { abort("compiled response") }
   if data.length() > 1000000 {
     raise Invalid("/body: exceeds 1 MB")
   }
   let actual : Map[String, Json] = {
     "status": Json(status),
-    "headers": Json(headers),
+    "headers": headers,
   }
   if res.get("body") is Some(_) {
     let fields = lower_keys(

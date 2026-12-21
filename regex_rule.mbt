@@ -147,10 +147,38 @@ fn unicode_pattern(
   }
   let chars = pattern.to_array()
   let shape = StringBuilder()
+  let mut inside = false
+  let mut captures = 0
   let mut i = 0
   while i < chars.length() {
     let c = chars[i]
     i += 1
+    if c == '[' {
+      inside = true
+    }
+    if c == ']' {
+      inside = false
+    }
+    if !inside && c == '(' {
+      if chars.get(i) != Some('?') {
+        captures += 1
+      } else {
+        let op = chars.get(i + 1)
+        let behind = op == Some('<') &&
+          (chars.get(i + 2) == Some('=') || chars.get(i + 2) == Some('!'))
+        if behind || op == Some('=') || op == Some('!') {
+          shape.write_string("(?:")
+          i += if behind { 3 } else { 2 }
+          continue
+        }
+        if i == 1 &&
+          (op == Some('m') || op == Some('s')) &&
+          chars.get(i + 2) == Some(')') {
+          i += 3
+          continue
+        }
+      }
+    }
     if c != '\\' {
       shape.write_char(c)
       continue
@@ -159,7 +187,12 @@ fn unicode_pattern(
       raise Invalid(path + ": trailing escape")
     }
     i += 1
-    if op == 'p' || op == 'P' {
+    if !inside && op >= '1' && op <= '9' {
+      guard op.to_int() - 48 <= captures else {
+        raise Invalid(path + ": unknown capture")
+      }
+      shape.write_char('x')
+    } else if op == 'p' || op == 'P' {
       guard chars.get(i) == Some('{') else {
         raise Invalid(path + ": expected property in braces")
       }

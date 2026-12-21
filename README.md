@@ -6,7 +6,10 @@ This community implementation is not an official Pact integration or a claim of
 full Pact compatibility. Upstream recommends Rust FFI for new implementations;
 this project explores an independently usable portable MoonBit core.
 
-## Install from source
+## Install
+
+Run `moon add vivid-oi/accordprobe@0.1.0` in a consumer module and import
+`"vivid-oi/accordprobe"` in moon.pkg. The example below uses the source checkout.
 
 Use the compiler and matching core version in .github/workflows/verify.yml.
 
@@ -149,7 +152,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
 - Status 100..599 and an optional `Content-Type` response header declared as
   a string or one-element string array. The supported media type is
   `application/json` with optional `charset=utf-8`. Header names, media type
-  and charset are case insensitive. The verifier accepts quoted UTF-8 and
+  and charset values are case insensitive. Match the spelling of the charset parameter name exactly. The verifier accepts quoted UTF-8 and
   surrounding HTTP whitespace. An explicit charset must appear in the
   response. A bare JSON expectation also accepts a UTF-8 parameter. Duplicate
   values and unsupported parameters are rejected in the contract and reported
@@ -179,7 +182,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   to ±128. HTTP status and array bounds require integer tokens.
 - Regex searches scalar text, including numeric tokens. Dot excludes LF.
   Unicode shorthand classes, properties (`\p{L}`, `\P{L}`), boundaries, case folding, anchors and counted
-  groups are supported. Lookaround and backreferences are rejected.
+  groups are supported. Matching also supports lookahead, fixed-width lookbehind, numeric capture references and leading (?s) or (?m). See scalar_rules_test.mbt for examples. Generation uses a smaller grammar.
   Patterns allow 512 code units and inputs 65,536.
 - Calendar rules support date, time, datetime and timestamp with fixed-width
   Java formats such as `yyyy-MM-dd'T'HH:mm:ssXXX`. Years 0001–9999,
@@ -242,7 +245,7 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   Date/Time/DateTime. See [examples and boundaries](generators_test.mbt).
   The clock takes ISO seconds with optional milliseconds and Z or a fixed offset.
   Date formats support yyyy, yy, MM, dd, HH, mm, ss, S to SSS, X to XXX,
-  Z and quoted literals. Expressions accept now, today, yesterday, tomorrow, noon or midnight and signed adjustments from years through milliseconds. `today + 1 month - 2 days` clamps month ends then subtracts days. Named zones, DST transitions and arbitrary regex synthesis are outside scope. Sampling uses ASCII witnesses and checks the result.
+  Z and quoted literals. Expressions accept now, today, yesterday, tomorrow, noon or midnight and signed adjustments from years through milliseconds. `today + 1 month - 2 days` clamps month ends then subtracts days. Append a zone as in `2024-03-09T12:00:00-05:00[America/New_York]`. A calendar day preserves noon, while 24 hours reaches 13:00 across this transition. Gaps and conflicting offsets fail. Folds retain a valid prior offset. Output includes the offset, not the zone label. Arbitrary regex synthesis is outside scope. Sampling uses ASCII witnesses and checks the result.
 - `verify_messages(source, handler, generation~)` preflights all messages.
   Supply a generation stream only for generated contracts. Prepare and
   Release receive a state name and parameters. Produce receives the description
@@ -260,8 +263,7 @@ The [18 embedded cases](fixtures/pact-v3/README.md) also run offline.
 The [interoperability suite](examples/interoperability/README.md) verifies an
 unaltered Pact JS V3 contract against a live MoonBit provider, checks a deliberate
 regression, and compares matched and mismatched cases with a pinned official
-Pact Verifier in CI. It records the exact expected outcomes for the known
-charset parameter case difference.
+Pact Verifier in CI. Both runners must reject a changed charset parameter name.
 
 ## Final delivery target
 
@@ -269,7 +271,7 @@ The final delivery target is **complete Pact V3 provider-verification
 compatibility**, covering both HTTP request/response interactions and
 asynchronous message interactions. The implemented profile above describes
 the current milestone. The remaining work includes expanding regex dialect
-and scalar coercion coverage, named time zones and additional live HTTP categories. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
+and scalar coercion coverage and testing additional live transports. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
 the baseline, milestones, and release acceptance criteria.
 
 For full Pact interoperability today, use the official Pact verifier.
@@ -294,7 +296,7 @@ The last command runs a self-contained provider with a passing, failing and reco
 
 ### Multipart forms
 
-`form_data(content_type, bytes)` returns arrays by field name in occurrence order. `--http` and `match_part` accept multipart/form-data as CRLF text beginning with -- or padded Base64. Match `$.tag[0].value` or `$.photo[0].attributes.filename`. Files use Base64 values. The header boundary is compared literally. Limits are 1 MB, 256 parts, 8192 header bytes per part and a 70-character boundary. Nested forms, preambles, epilogues and transfer encodings are rejected. See multipart_test.mbt.
+`form_data(content_type, bytes)` returns arrays by field name in occurrence order. `--http` and `match_part` accept multipart/form-data as CRLF text beginning with -- or padded Base64. Match `$.tag[0].value` or `$.photo[0].attributes.filename`. Files use Base64 values. The header boundary is compared literally. Limits are 1 MB, 256 parts, 8192 header bytes per part and a 70-character boundary. Nested multipart/mixed and form-data share the part limit across eight levels including the root. Attachments inherit an omitted field name. Nested values follow the same projection, e.g. `$.files[0].value.files[0].value`. The empty attribute key records non-form dispositions. Preambles, epilogues and transfer encodings are rejected. See multipart_test.mbt.
 
 ## Rule lookup
 
@@ -303,3 +305,14 @@ Compiled contracts retain a trie with distinct field, index and wildcard edges. 
 ### Diagnostic reports
 
 For the original session CLI use `--format explain` or call `Session::explain(limit=100)`. The JSON includes interaction indices, mismatch codes, JSON pointers, direct/inherited rule paths, weights and aggregate counts. It excludes values, descriptions and arbitrary transport errors. Field names are visible. Limit 1–1000 affects details only. Standard JSON and JUnit preserve their previous behavior and may contain untrusted error text.
+
+### Preserving repeated fields
+
+For transports that expose individual lines, use `prepare_lines(request_json, response_json)`.
+Send the verb, target and optional payload with every pair in `plan.lines`.
+Pass status, response pairs and bytes to `plan.check`. Names compare case insensitively.
+Order within a field matters. See [the Set-Cookie example](lines_test.mbt).
+The bundled client cannot reconstruct physical lines from its normalized map.
+
+CBOR and protobuf use opaque Base64 equality. Zstandard, XZ, FLAC and WOFF/WOFF2
+also support prefix recognition. Signature matches do not validate file contents.

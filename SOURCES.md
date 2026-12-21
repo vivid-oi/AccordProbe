@@ -58,3 +58,7 @@
   The tests and calendar arithmetic are local implementations. Pact V3
   contentType behavior follows the [matching guide](https://docs.pact.io/implementation_guides/rust/pact_matching).
 - Extended HTTP and message fixtures, generated pairs, lookup benchmark, property checks and form payloads are synthetic project tests (Apache-2.0). Message transport follows [Pact provider verification](https://docs.pact.io/implementation_guides/rust/pact_verifier). Multipart parsing follows [RFC 7578](https://www.rfc-editor.org/rfc/rfc7578) within the documented limits. No external transport code was copied.
+- [walkzzz/chrono_tz-mbt 0.1.9](https://github.com/walkzzz/chrono_tz-mbt)
+  and [caijiewei295/tzif-engine 0.1.0](https://mooncakes.io/docs/caijiewei295/tzif-engine)
+  (Apache-2.0) provide IANA time zone data access and transition resolution.
+  The clock, nested upload, header and regex regression inputs are synthetic project tests.

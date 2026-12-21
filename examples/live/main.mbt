@@ -195,7 +195,7 @@ async fn main {
             media_type = if wrong_media_type {
               "application/json"
             } else {
-              "Application/JSON; Charset=\"UTF-8\""
+              "Application/JSON; charset=\"UTF-8\""
             }
             if request.path !=
               "/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second" {

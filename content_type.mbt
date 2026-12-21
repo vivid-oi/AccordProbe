@@ -1,7 +1,7 @@
 ///|
 priv enum JsonMedia {
   JsonOnly
-  JsonUtf8
+  JsonUtf8(String)
 }
 
 ///|
@@ -24,7 +24,12 @@ fn parse_json_media(value : String) -> JsonMedia? {
         .map(part => part.trim().to_owned())
         .collect()
       match assignment {
-        ["charset", "utf-8" | "\"utf-8\""] => Some(JsonUtf8)
+        ["charset", "utf-8" | "\"utf-8\""] => {
+          let raw = value.split(";").collect()[1].split("=").collect()[0]
+            .trim()
+            .to_owned()
+          Some(JsonUtf8(raw))
+        }
         _ => None
       }
     }
@@ -77,7 +82,8 @@ fn compile_response_media(
 ///|
 fn matches_json_media(expected : JsonMedia, received : String) -> Bool {
   match (expected, parse_json_media(received)) {
-    (JsonOnly, Some(_)) | (JsonUtf8, Some(JsonUtf8)) => true
+    (JsonOnly, Some(_)) => true
+    (JsonUtf8(a), Some(JsonUtf8(b))) => a == b
     _ => false
   }
 }

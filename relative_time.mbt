@@ -5,7 +5,8 @@ priv struct CivilClock {
   mut day : Int32
   mut seconds : Int32
   mut ms : Int32
-  offset : String
+  mut offset : String
+  zone : @tz.Tz?
 }
 
 ///|
@@ -103,6 +104,7 @@ fn CivilClock::apply(
     }
     _ => raise Invalid(at + ": unsupported anchor " + anchor)
   }
+  self.resolve_wall(at, false)
   while i < s.length() {
     while i < s.length() && s.code_unit_at(i) == ' ' {
       i += 1
@@ -131,7 +133,38 @@ fn CivilClock::apply(
     while i < s.length() && s.code_unit_at(i) >= 'a' && s.code_unit_at(i) <= 'z' {
       i += 1
     }
-    self.adjust(amount * sign, s[pos:i].to_owned(), at)
+    let unit = s[pos:i].to_owned()
+    let before = self.local_stamp()
+    self.adjust(amount * sign, unit, at)
+    if self.zone is Some(zone) {
+      match unit {
+        "month"
+        | "months"
+        | "day"
+        | "days"
+        | "year"
+        | "years"
+        | "week"
+        | "weeks" => self.resolve_wall(at, false)
+        _ => {
+          let previous = zone
+            .offset_from_utc_extrapolated(
+              @tz.NaiveDateTime::from_timestamp(
+                before - offset_seconds(self.offset).to_int64(),
+              ),
+            )
+            .offset_sec()
+          let instant = self.local_stamp() - previous.to_int64()
+          let after = zone
+            .offset_from_utc_extrapolated(
+              @tz.NaiveDateTime::from_timestamp(instant),
+            )
+            .offset_sec()
+          self.adjust(after - previous, "seconds", at)
+          self.offset = offset_name(after, at)
+        }
+      }
+    }
   }
 }
 
@@ -141,6 +174,19 @@ fn relative_clock(
   expr : String,
   at : String,
 ) -> CivilClock raise ContractError {
+  let (now, zone) = if now.contains("[") {
+    let parts = now.split("[").collect()
+    guard parts.length() == 2 && parts[1].has_suffix("]") else {
+      raise Invalid(at + ": invalid zone suffix")
+    }
+    let name = parts[1].to_owned()
+    guard @tz.Tz::from_str(name[:name.length() - 1].to_owned()) is Some(z) else {
+      raise Invalid(at + ": unknown IANA zone")
+    }
+    (parts[0].to_owned(), Some(z))
+  } else {
+    (now, None)
+  }
   let fractional = now.length() > 19 && now.code_unit_at(19) == '.'
   let fmt = if fractional {
     "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
@@ -163,8 +209,68 @@ fn relative_clock(
     } else {
       0
     },
+    zone,
     offset: now[index:].to_owned(),
   }
+  clock.resolve_wall(at, true)
   clock.apply(expr, at + "/expression")
   clock
+}
+
+///|
+fn offset_seconds(s : String) -> Int32 {
+  if s == "Z" {
+    return 0
+  }
+  (if s.has_prefix("-") { -1 } else { 1 }) *
+  (read_digits(s, 1, 2) * 3600 + read_digits(s, 4, 2) * 60)
+}
+
+///|
+fn offset_name(seconds : Int32, at : String) -> String raise ContractError {
+  if seconds % 60 != 0 || seconds.abs() > 64800 {
+    raise Invalid(at + ": offset outside minute precision")
+  }
+  let minutes = seconds.abs() / 60
+  (if seconds < 0 { "-" } else { "+" }) +
+  padded(minutes / 60, 2) +
+  ":" +
+  padded(minutes % 60, 2)
+}
+
+///|
+fn CivilClock::local_stamp(self : CivilClock) -> Int64 {
+  @tz.NaiveDateTime::make(
+    self.year.to_int64(),
+    self.month.to_int64(),
+    self.day.to_int64(),
+    (self.seconds / 3600).to_int64(),
+    (self.seconds / 60 % 60).to_int64(),
+    (self.seconds % 60).to_int64(),
+  ).timestamp()
+}
+
+///|
+fn CivilClock::resolve_wall(
+  self : CivilClock,
+  at : String,
+  initial : Bool,
+) -> Unit raise ContractError {
+  guard self.zone is Some(zone) else { return }
+  let supplied = offset_seconds(self.offset)
+  let wall = @tz.NaiveDateTime::from_timestamp(self.local_stamp())
+  let offset = match zone.offset_from_local_extrapolated(wall) {
+    Single(v) => v.offset_sec()
+    Ambiguous(a, b) => {
+      guard supplied == a.offset_sec() || supplied == b.offset_sec() else {
+        raise Invalid(at + ": ambiguous wall time")
+      }
+      supplied
+    }
+    None => raise Invalid(at + ": nonexistent wall time in DST gap")
+  }
+  if initial && supplied != offset {
+    raise Invalid(at + ": numeric offset disagrees with zone")
+  }
+  self.offset = offset_name(offset, at)
 }

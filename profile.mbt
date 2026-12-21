@@ -273,7 +273,7 @@ pub fn Contract::match_response(
     !matches_json_media(expected, content_type) {
     out.push({
       path: "/headers/content-type",
-      reason: if expected is JsonUtf8 {
+      reason: if expected is JsonUtf8(_) {
         "expected application/json with UTF-8 charset"
       } else {
         "expected application/json"

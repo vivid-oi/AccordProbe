@@ -5,6 +5,11 @@ fn binary_media(media : String) -> Bool {
     | "application/pdf"
     | "application/zip"
     | "application/gzip"
+    | "application/cbor"
+    | "application/x-protobuf"
+    | "application/protobuf"
+    | "application/zstd"
+    | "application/x-xz"
     | "application/wasm" => true
     _ =>
       (media.has_prefix("image/") && !media.has_suffix("+xml")) ||
@@ -42,6 +47,21 @@ fn signature_type(data : Bytes) -> String? {
   if data.has_prefix(b"GIF87a") || data.has_prefix(b"GIF89a") {
     return Some("image/gif")
   }
+  if data.has_prefix(b"\x28\xb5\x2f\xfd") {
+    return Some("application/zstd")
+  }
+  if data.has_prefix(b"\xfd7zXZ\x00") {
+    return Some("application/x-xz")
+  }
+  if data.has_prefix(b"fLaC") {
+    return Some("audio/flac")
+  }
+  if data.has_prefix(b"wOFF") {
+    return Some("font/woff")
+  }
+  if data.has_prefix(b"wOF2") {
+    return Some("font/woff2")
+  }
   if data.has_prefix(b"%PDF-") {
     return Some("application/pdf")
   }
@@ -75,6 +95,11 @@ fn checked_type(value : String, at : String) -> String raise ContractError {
     | "image/jpeg"
     | "image/gif"
     | "image/webp"
+    | "application/zstd"
+    | "application/x-xz"
+    | "audio/flac"
+    | "font/woff"
+    | "font/woff2"
     | "audio/wav"
     | "application/pdf"
     | "application/zip"

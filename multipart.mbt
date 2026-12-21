@@ -1,7 +1,7 @@
 ///|
 fn form_boundary(media : String, at : String) -> Bytes raise ContractError {
   let params = media_parameters(media, at)
-  guard params[""] == "multipart/form-data" &&
+  guard (params[""] == "multipart/form-data" || params[""] == "multipart/mixed") &&
     params.get("boundary") is Some(b) &&
     b.length() >= 1 &&
     b.length() <= 70 &&
@@ -77,10 +77,28 @@ fn form_headers(
 /// Parse a bounded multipart/form-data body. Each key maps to an ordered list
 /// of parts. File bytes are represented using canonical Base64.
 pub fn form_data(media : String, data : Bytes) -> Json raise ContractError {
-  guard data.length() <= 1000000 else { raise Invalid("/body: exceeds 1 MB") }
-  let marker = form_boundary(media, "/headers/content-type")
+  guard media_name(media) == "multipart/form-data" else {
+    raise Invalid("/body: expected multipart/form-data")
+  }
+  decode_form(media, data, 0, Ref(256), None, "/body")
+}
+
+///|
+fn decode_form(
+  media : String,
+  data : Bytes,
+  depth : Int32,
+  budget : Ref[Int32],
+  parent : String?,
+  path : String,
+) -> Json raise ContractError {
+  guard depth < 8 else {
+    raise Invalid(path + ": multipart nesting exceeds 8 levels")
+  }
+  guard data.length() <= 1000000 else { raise Invalid(path + ": exceeds 1 MB") }
+  let marker = form_boundary(media, path + "/content-type")
   guard data.has_prefix(marker) else {
-    raise Invalid("/body: missing initial boundary")
+    raise Invalid(path + ": missing initial boundary")
   }
   let mut pos = marker.length()
   let fields : Map[String, Array[Json]] = Map([])
@@ -92,14 +110,15 @@ pub fn form_data(media : String, data : Bytes) -> Json raise ContractError {
           pos + 2 == data.length() ||
           (pos + 4 == data.length() && data[pos + 2:].has_prefix(b"\r\n"))
         ) else {
-        raise Invalid("/body: empty form or trailing bytes")
+        raise Invalid(path + ": empty form or trailing bytes")
       }
       break
     }
-    let at = "/body/parts/\{count}"
-    guard count < 256 && data[pos:].has_prefix(b"\r\n") else {
+    let at = path + "/parts/\{count}"
+    guard budget.val > 0 && data[pos:].has_prefix(b"\r\n") else {
       raise Invalid(at + ": expected CRLF and at most 256 parts")
     }
+    budget.val -= 1
     pos += 2
     let limit = Int32::min(data.length(), pos + 8196)
     guard data[pos:limit].find(b"\r\n\r\n") is Some(n) else {
@@ -110,23 +129,34 @@ pub fn form_data(media : String, data : Bytes) -> Json raise ContractError {
       raise Invalid(at + ": missing Content-Disposition")
     }
     let attrs = media_parameters(disposition, at)
-    guard attrs[""] == "form-data" &&
-      attrs.get("name") is Some(name) &&
+    let kind = attrs[""]
+    let field = match attrs.get("name") {
+      None => parent
+      n => n
+    }
+    guard (
+        kind == "form-data" ||
+        (parent is Some(_) && (kind == "attachment" || kind == "file"))
+      ) &&
+      field is Some(name) &&
       !name.is_empty() else {
       raise Invalid(at + ": expected form-data name")
     }
     headers.remove("content-disposition")
-    attrs.remove("")
+    if kind == "form-data" {
+      attrs.remove("")
+    }
     attrs.remove("name")
     pos += n + 4
     let end = delimiter(data, marker, pos, at)
     let raw = data[pos:end].to_owned()
     let t = headers.get("content-type").unwrap_or("text/plain")
-    guard !media_name(t).has_prefix("multipart/") else {
-      raise Invalid(at + ": nested multipart unsupported")
-    }
-    let file = attrs.contains("filename") || binary_media(media_name(t))
-    let value = if file {
+    let nested = media_name(t).has_prefix("multipart/")
+    let file = !nested &&
+      (attrs.contains("filename") || binary_media(media_name(t)))
+    let value = if nested {
+      decode_form(t, raw, depth + 1, budget, Some(name), at + "/value")
+    } else if file {
       Json(@base64.encode(raw))
     } else {
       decode_payload(raw, t, at)

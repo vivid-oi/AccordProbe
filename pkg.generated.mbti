@@ -19,6 +19,8 @@ pub fn parse_json(String) -> @json.Json raise ContractError
 
 pub fn prepare_exchange(String, String) -> Exchange raise ContractError
 
+pub fn prepare_lines(String, String) -> LineExchange raise ContractError
+
 pub async fn verify_delivery(String, async (@json.Json) -> (String, String, Bytes), now? : String) -> Verification raise ContractError
 
 pub async fn verify_messages(String, async (MessageAction) -> String, generation? : Generation) -> Array[Mismatch] raise ContractError
@@ -70,6 +72,15 @@ pub struct Generation {
 }
 pub fn Generation::generate(Self, Part, String) -> String raise ContractError
 pub fn Generation::new(Mode, Bytes, now? : String, context? : String) -> Self raise ContractError
+
+pub struct LineExchange {
+  verb : String
+  target : String
+  lines : Array[(String, String)]
+  payload : Bytes?
+  // private fields
+}
+pub fn LineExchange::check(Self, Int32, Array[(String, String)], Bytes) -> Array[Mismatch] raise ContractError
 
 pub(all) enum MessageAction {
   Prepare(String, @json.Json)

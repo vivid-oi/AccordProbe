@@ -509,10 +509,8 @@ async fn main {
       println(example.name + ": agreed")
     }
     paired(moon, node, scratch, reference_report, port, generated_values)
-    // This specific difference is pinned to the reference version, not a
-    // general allowance for header mismatches. See the example README.
     current = {
-      name: "known difference: charset parameter name case",
+      name: "charset parameter name case",
       request: { "method": "GET", "path": "/media" },
       response: {
         "status": 200,
@@ -523,11 +521,11 @@ async fn main {
       status: 200,
       content_type: "application/json; Charset=UTF-8",
       body: "{\"ok\":true}",
-      mismatch_path: None,
+      mismatch_path: Some("/headers/content-type"),
     }
     @fs.write_file(scratch[:], current.pact())
     let before = requests
-    run_probe(moon, scratch, origin, current.name, None)
+    run_probe(moon, scratch, origin, current.name, current.mismatch_path)
     run_reference(
       node,
       scratch,
@@ -539,6 +537,6 @@ async fn main {
     )
     assert_eq(requests, before + 2)
     assert_eq(unexpected, 0)
-    println(current.name + ": expected results observed")
+    println(current.name + ": agreed")
   })
 }

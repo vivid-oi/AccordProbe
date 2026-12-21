@@ -15,6 +15,11 @@ test "raw binary differences include the first offset without payload disclosure
 test "signature recognition checks minimum length, not just supplied metadata" {
   for
     (mime, data) in [
+      ("application/zstd", b"\x28\xb5\x2f\xfd"),
+      ("application/x-xz", b"\xfd7zXZ\x00"),
+      ("audio/flac", b"fLaC"),
+      ("font/woff", b"wOFF"),
+      ("font/woff2", b"wOF2"),
       ("image/png", b"\x89PNG\r\n\x1a\n"),
       ("image/jpeg", b"\xff\xd8\xff"),
       ("application/zip", b"PK\x03\x04"),
@@ -84,4 +89,28 @@ test "binary group checks the data independently of MIME declaration" {
     )[0].path,
     "/body",
   )
+}
+
+///|
+test "opaque protocol payloads retain exact bytes" {
+  for
+    media in [
+      "application/cbor", "application/protobuf", "application/x-protobuf",
+    ] {
+    let req : Json = {
+      "method": "POST",
+      "path": "/",
+      "headers": { "Content-Type": media },
+      "body": "/w==",
+    }
+    let res : Json = {
+      "status": 200,
+      "headers": { "Content-Type": media },
+      "body": "/w==",
+    }
+    let p = @accordprobe.prepare_exchange(req.stringify(), res.stringify())
+    assert_eq(p.payload, Some(b"\xff"))
+    assert_eq(p.check(200, { "Content-Type": media }, b"\xff"), [])
+    assert_false(p.check(200, { "Content-Type": media }, b"\xfe").is_empty())
+  }
 }

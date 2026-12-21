@@ -54,6 +54,7 @@ fn media_parameters(
 ) -> Map[String, String] raise ContractError {
   let parts = split_field(text, ';', "", at)
   let result : Map[String, String] = { "": parts[0].to_lower() }
+  let seen : Map[String, Bool] = { "": true }
   for i in 1..<parts.length() {
     let part = parts[i]
     let mut j = 0
@@ -63,15 +64,17 @@ fn media_parameters(
     guard j > 0 && j + 1 < part.length() else {
       raise Invalid(at + ": malformed media parameter")
     }
-    let k = part[:j].trim().to_owned().to_lower()
-    guard !result.contains(k) else {
+    let name = part[:j].trim().to_owned()
+    let k = if name.to_lower() == "charset" { name } else { name.to_lower() }
+    guard !seen.contains(name.to_lower()) else {
       raise Invalid(at + ": duplicate media parameter " + k)
     }
+    seen[name.to_lower()] = true
     let mut v = part[j + 1:].trim().to_owned()
     if v.has_prefix("\"") && v.has_suffix("\"") && v.length() >= 2 {
       v = v[1:v.length() - 1].to_owned()
     }
-    result[k] = if k == "charset" { v.to_lower() } else { v }
+    result[k] = if k.to_lower() == "charset" { v.to_lower() } else { v }
   }
   result
 }
