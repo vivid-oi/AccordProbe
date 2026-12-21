@@ -58,6 +58,7 @@ fn CivilClock::adjust(
   match unit {
     "year" | "years" => self.months(amount * 12, at)
     "month" | "months" => self.months(amount, at)
+    "fortnight" | "fortnights" => self.days(amount * 14, at)
     "week" | "weeks" => self.days(amount * 7, at)
     "day" | "days" => self.days(amount, at)
     _ => {
@@ -88,7 +89,36 @@ fn CivilClock::apply(
   guard expression.length() <= 256 else {
     raise Invalid(at + ": expression exceeds 256 units")
   }
-  let s = expression.trim().to_owned()
+  let raw = expression.trim().to_owned().to_lower()
+  let s = if raw.has_prefix("next ") || raw.has_prefix("last ") {
+    let positive = raw.has_prefix("next ")
+    let tail = raw[5:].trim().to_owned()
+    let mut end = 0
+    while end < tail.length() &&
+          tail.code_unit_at(end) >= 'a' &&
+          tail.code_unit_at(end) <= 'z' {
+      end += 1
+    }
+    let name = tail[:end].to_owned()
+    let mut adjustment = "1 " + name
+    for j, day in week_names {
+      if day.to_lower() == name || day[:3].to_owned().to_lower() == name {
+        let delta = j - week_day(self.year, self.month, self.day)
+        adjustment = (((if positive { delta } else { -delta }) + 6) % 7 + 1).to_string() +
+          " days"
+      }
+    }
+    for j, month in month_names {
+      if month.to_lower() == name || month[:3].to_owned().to_lower() == name {
+        let delta = j + 1 - self.month
+        adjustment = (((if positive { delta } else { -delta }) + 11) % 12 + 1).to_string() +
+          " months"
+      }
+    }
+    (if positive { "+" } else { "-" }) + adjustment + tail[end:].to_owned()
+  } else {
+    raw
+  }
   let mut i = 0
   while i < s.length() && s.code_unit_at(i) >= 'a' && s.code_unit_at(i) <= 'z' {
     i += 1
@@ -145,7 +175,9 @@ fn CivilClock::apply(
         | "year"
         | "years"
         | "week"
-        | "weeks" => self.resolve_wall(at, false)
+        | "weeks"
+        | "fortnight"
+        | "fortnights" => self.resolve_wall(at, false)
         _ => {
           let previous = zone
             .offset_from_utc_extrapolated(

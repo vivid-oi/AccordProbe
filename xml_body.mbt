@@ -57,7 +57,10 @@ fn xml_root(s : String, path : String) -> Element raise ContractError {
         }
       }
       End(_) => ignore(stack.pop())
-      Text(t) | CData(t) => if stack.last() is Some(n) { n.text += t }
+      Text(t) | CData(t) =>
+        if stack.last() is Some(n) {
+          n.text += t.trim().to_owned()
+        }
       Eof => break
       _ => ()
     }
@@ -92,22 +95,24 @@ fn xml_compare(
     for children in a.children.values() {
       count += children.length()
     }
+    let mut accepted = !g.any
     for r in g.rules {
-      if r is Like(lo, hi) &&
-        (count < lo.unwrap_or(0) || count > hi.unwrap_or(1000000)) {
-        out.push({ path, reason: "child count outside bounds", })
+      let ok = match r {
+        Like(lo, hi) =>
+          count >= lo.unwrap_or(0) && count <= hi.unwrap_or(1000000)
+        Equal => true
+        _ => true // Scalar rules cascade to #text.
       }
+      accepted = if g.any { accepted || ok } else { accepted && ok }
+    }
+    if !accepted {
+      out.push({ path, reason: "child count outside bounds", })
     }
   }
   let expected = e.attrs.copy()
   let actual = a.attrs.copy()
-  if !e.text.trim().is_empty() || !a.text.trim().is_empty() {
-    if !e.children.is_empty() || !a.children.is_empty() {
-      raise Invalid(path + ": XML mixed content unsupported")
-    }
-    expected["#text"] = Json(e.text)
-    actual["#text"] = Json(a.text)
-  }
+  expected["#text"] = Json(e.text)
+  actual["#text"] = Json(a.text)
   let ctx : Comparison = {
     index: rule_index(groups),
     strict,
@@ -125,6 +130,7 @@ fn xml_compare(
       out.push({ path: p, reason: "missing XML attribute", })
     }
   }
+  budget.val = ctx.remaining
   if strict && expected.length() < actual.length() {
     out.push({ path, reason: "extra XML attributes", })
   }
@@ -178,16 +184,16 @@ fn match_xml(
 ) -> Unit raise ContractError {
   let e = xml_root(expected, "/expected/body")
   let a = xml_root(actual, "/actual/body")
-  let groups = []
+  let groups : Array[Group] = []
   for k, v in raw {
     let at = "/matchingRules/body/" + pointer(k)
     let steps = parse_path(k, at)
     // XML siblings are grouped by expanded element name. Repetition does
     // not introduce a JSON array into the element's attribute path.
-    let normalized = steps.filter(s => !(s is AnyIndex))
+    let normalized = steps.map(s => if s is AnyIndex { AnyField } else { s })
     let g = compile_group(normalized, v, at)
-    if g.any {
-      raise Invalid(at + ": OR on XML nodes unsupported")
+    if groups.any(other => other.steps == normalized) {
+      raise Invalid(at + ": duplicate normalized XML path")
     }
     groups.push(g)
   }

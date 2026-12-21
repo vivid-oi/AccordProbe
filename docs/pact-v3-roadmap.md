@@ -15,8 +15,8 @@ weighted and cascading JSON groups, bounded decimal matching, seeded
 generators and provider message callbacks. The [matrix](matrix.md) reports
 98 request, 97 response and 31 message fragment comparisons. The
 [interop suite](../examples/interoperability/README.md) consumes both HTTP
-and message contracts from Pact JS. The library now checks Unicode property classes, fixed-width temporal rules,
-relative fixed-offset clocks, repeated HTTP fields and binary signatures.
+and message contracts from Pact JS. The library now checks Unicode property classes, numeric and English temporal rules,
+relative and IANA clocks, repeated HTTP fields and binary signatures.
 The 226 fragment cases are supplemented by focused tests for these features.
 The charset parameter-name regression now requires matching verdicts.
 Extended CLI modes replay HTTP and asynchronous messages. The differential
@@ -24,10 +24,13 @@ suite includes 100 additional generated interactions.
 
 | Additional coverage | Reproducible checks | Limits |
 | --- | --- | --- |
-| Lookaround, captures, flags | scalar_rules_test.mbt | Bounded matcher. Regex generation uses a smaller grammar. |
+| Lookaround, captures, flags | scalar_rules_test.mbt, witness_test.mbt | Bounded synthesis with full-match validation. |
+| Mixed XML, #text and attribute OR | xml_mixed_test.mbt | DTD rejected. Direct text trimmed per node. |
+| Relative weekdays, month labels, meridiem | civil_test.mbt | English, millisecond source precision. |
+| Reference CLI | examples/interoperability, cmd/probe/reference_wbtest.mbt | Explicit Node dependency, HTTP and asynchronous provider loopback. No implicit fallback. |
 | IANA offsets and DST | zone_test.mbt | Minute offsets, explicit clock, gap rejection. |
 | Nested uploads | nested_test.mbt | Eight levels, 256 total parts, literal boundary headers. |
-| Repeated fields | lines_test.mbt | Physical lines require a caller-provided transport. |
+| Repeated fields | lines_test.mbt | Live cookies use normalized fields. Arbitrary physical lines require a caller-provided transport. |
 | Additional binary media | binary_test.mbt | Opaque bytes or prefix checks only. |
 
 These are local regression checks. Full dialect, scalar coercion, generator and

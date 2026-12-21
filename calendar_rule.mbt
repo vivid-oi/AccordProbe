@@ -44,8 +44,22 @@ fn calendar_tokens(
       let key = format[start:i].to_owned()
       let id = match key {
         "yyyy" | "yy" => "year"
-        "MM" | "dd" | "HH" | "mm" | "ss" => key
-        "S" | "SS" | "SSS" => "fraction"
+        "M" | "MM" | "MMM" | "MMMM" => "MM"
+        "d" | "dd" => "dd"
+        "H" | "HH" | "h" | "hh" => "HH"
+        "a" => "ampm"
+        "m" | "mm" => "mm"
+        "s" | "ss" => "ss"
+        "E" | "EE" | "EEE" | "EEEE" => "weekday"
+        "S"
+        | "SS"
+        | "SSS"
+        | "SSSS"
+        | "SSSSS"
+        | "SSSSSS"
+        | "SSSSSSS"
+        | "SSSSSSSS"
+        | "SSSSSSSSS" => "fraction"
         "X" | "XX" | "XXX" | "Z" => "zone"
         _ => raise Invalid(at + ": unsupported token " + key)
       }
@@ -60,7 +74,10 @@ fn calendar_tokens(
   }
   let date = seen.contains("year") && seen.contains("MM") && seen.contains("dd")
   let time = seen.contains("HH") && seen.contains("mm")
-  if quoted ||
+  let twelve = tokens.any(t => t is Digits("h" | "hh"))
+  if twelve != seen.contains("ampm") ||
+    (kind == "time" && seen.contains("weekday")) ||
+    quoted ||
     (kind != "time" && !date) ||
     (kind != "date" && !time) ||
     (kind == "time" && ["year", "MM", "dd"].any(k => seen.contains(k))) ||
@@ -92,6 +109,7 @@ fn read_digits(s : String, i : Int32, n : Int32) -> Int32 {
 ///|
 fn valid_calendar(tokens : Array[CalendarToken], s : String) -> Bool {
   let mut i = 0
+  let mut weekday = -1
   let mut y = 2000
   let mut m = 1
   let mut d = 1
@@ -104,18 +122,59 @@ fn valid_calendar(tokens : Array[CalendarToken], s : String) -> Bool {
         i += text.length()
       }
       Digits(key) => {
-        let n = read_digits(s, i, key.length())
+        if key == "a" {
+          if !s[i:].has_prefix("AM") && !s[i:].has_prefix("PM") {
+            return false
+          }
+          i += 2
+          continue
+        }
+        if key == "MMM" || key == "MMMM" || key.has_prefix("E") {
+          let day = key.has_prefix("E")
+          let words = if day { week_names } else { month_names }
+          let mut found = false
+          for j, word in words {
+            let name = if key.length() == 4 {
+              word
+            } else {
+              word[:3].to_owned()
+            }
+            if s[i:].has_prefix(name) {
+              if day {
+                weekday = j
+              } else {
+                m = j + 1
+              }
+              i += name.length()
+              found = true
+              break
+            }
+          }
+          if !found {
+            return false
+          }
+          continue
+        }
+        let width = if key.length() == 1 &&
+          key != "S" &&
+          read_digits(s, i, 2) >= 0 {
+          2
+        } else {
+          key.length()
+        }
+        let n = read_digits(s, i, width)
         if n < 0 {
           return false
         }
-        i += key.length()
+        i += width
         match key {
           "yyyy" => y = n
           "yy" => y = 2000 + n
-          "MM" => m = n
-          "dd" => d = n
-          "HH" => if n > 23 { return false }
-          "mm" | "ss" => if n > 59 { return false }
+          "MM" | "M" => m = n
+          "dd" | "d" => d = n
+          "hh" | "h" => if n < 1 || n > 12 { return false }
+          "HH" | "H" => if n > 23 { return false }
+          "mm" | "ss" | "m" | "s" => if n > 59 { return false }
           _ => ()
         }
       }
@@ -153,5 +212,30 @@ fn valid_calendar(tokens : Array[CalendarToken], s : String) -> Bool {
       }
     }
   }
-  i == s.length() && y > 0 && d > 0 && d <= month_days(y, m)
+  i == s.length() &&
+  y > 0 &&
+  d > 0 &&
+  d <= month_days(y, m) &&
+  (weekday < 0 || weekday == week_day(y, m, d))
+}
+
+///|
+let month_names : Array[String] = [
+  "January", "February", "March", "April", "May", "June", "July", "August", "September",
+  "October", "November", "December",
+]
+
+///|
+let week_names : Array[String] = [
+  "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+]
+
+///|
+fn week_day(y : Int32, m : Int32, d : Int32) -> Int32 {
+  let prev = y - 1
+  let mut total = 365 * prev + prev / 4 - prev / 100 + prev / 400 + d - 1
+  for k in 1..<m {
+    total += month_days(y, k)
+  }
+  total % 7
 }

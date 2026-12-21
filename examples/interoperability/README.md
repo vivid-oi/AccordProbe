@@ -25,7 +25,8 @@ process failure without a verification report fails the test. The GitHub
 Actions workflow runs this suite on Linux with the npm lockfile.
 
 Pact JS is pinned to **16.0.4** and the npm Pact CLI to **19.0.1**. Its
-`pact verifier --version` reports **v1.5.2**. These packages are test-only.
+`pact verifier --version` reports **v1.5.2**. Pact JS is test-only. The CLI also powers the optional `--reference` mode.
+The suite launches the reference mode on the generated HTTP contract and on the asynchronous contract with a live state endpoint. It checks setup, delivery and teardown on success, failure and retry.
 The runner disables Pact telemetry and uses no broker or external provider.
 
 | Case | AccordProbe | Pact Verifier v1.5.2 |

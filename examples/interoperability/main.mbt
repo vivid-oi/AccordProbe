@@ -437,6 +437,8 @@ async fn main {
   defer server.close()
   let port = server.addr.port().to_string()
   let origin = "http://127.0.0.1:" + port
+  let mut deliveries = 0
+  let actions = []
   let mut requests = 0
   let generated_values : Map[String, String] = Map([])
   let mut unexpected = 0
@@ -452,7 +454,45 @@ async fn main {
   }
   @async.with_task_group(async fn(group) {
     let listener = group.spawn(async fn() {
-      server.run_forever(async fn(request, _, connection) {
+      server.run_forever(async fn(request, body, connection) {
+        if request.meth == Post && request.path == "/states" {
+          guard body.read_all().json()
+            is { "action": String(action), "state": "an order is paid", .. } else {
+            fail("state payload")
+          }
+          actions.push(action)
+          connection.send_response(200, "ok")
+          connection.write("{}")
+          connection.end_response()
+          return
+        }
+        if request.meth == Post && request.path == "/" {
+          actions.push("produce")
+          guard body.read_all().json() is { "description": "order paid", .. } else {
+            fail("missing delivery description")
+          }
+          deliveries += 1
+          connection.send_response(
+            200,
+            "ok",
+            extra_headers=Map([
+              (@wire.CaseInsensitiveString("content-type"), "application/json"),
+              (
+                @wire.CaseInsensitiveString("pact-message-metadata"),
+                "eyJ0b3BpYyI6Im9yZGVycyIsImNvbnRlbnRUeXBlIjoiYXBwbGljYXRpb24vanNvbiJ9",
+              ),
+            ]),
+          )
+          connection.write(
+            if deliveries == 2 {
+              "{\"id\":42,\"state\":\"cancelled\"}"
+            } else {
+              "{\"id\":42,\"state\":\"paid\"}"
+            },
+          )
+          connection.end_response()
+          return
+        }
         if request.meth == Get &&
           generated_values.get(request.path) is Some(payload) {
           connection.send_response(
@@ -515,6 +555,20 @@ async fn main {
       true,
     )
     assert_eq(requests, 4)
+    check_bridge(moon, generated, port, 1)
+    current = { ..current, body: "{\"id\":42,\"state\":\"paid\"}", }
+    check_bridge(moon, generated, port, 0)
+    assert_eq(requests, 6)
+    println("reference HTTP: regression and recovery verified")
+    for code in [0, 1, 0] {
+      check_bridge(moon, message, port, code, state=true)
+    }
+    assert_eq(deliveries, 3)
+    assert_eq(actions, [
+      "setup", "produce", "teardown", "setup", "produce", "teardown", "setup", "produce",
+      "teardown",
+    ])
+    println("reference messages: verified 0/1/0")
     assert_eq(unexpected, 0)
     println(
       "Pact JS generated a V3 contract that passed with the MoonBit provider and detected a changed state.",
@@ -569,4 +623,28 @@ async fn main {
     assert_eq(unexpected, 0)
     println(current.name + ": agreed")
   })
+}
+
+///|
+async fn check_bridge(
+  moon : String,
+  path : String,
+  port : String,
+  expected : Int32,
+  state~ : Bool = false,
+) -> Unit {
+  let args = [
+    "run", "--target", "wasm", "cmd/probe", "--", "--reference", path, "127.0.0.1",
+    port,
+  ]
+  if state {
+    args.push("--state")
+    args.push("http://127.0.0.1:" + port + "/states")
+  }
+  let result = @shell.Cmd(moon, args).output()
+  guard result.exit_code() == expected &&
+    @json.parse(result.stdout()) is { "failed": n, "interactions": [_], .. } &&
+    n == Json(expected) else {
+    fail("reference execution failed: " + result.stderr() + result.stdout())
+  }
 }

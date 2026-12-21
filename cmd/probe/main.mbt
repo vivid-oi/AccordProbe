@@ -34,10 +34,13 @@ async fn read_contract(path : String) -> @accordprobe.Contract {
 ///|
 async fn execute() -> Int32 {
   let args = @env.args()
-  let usage = "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] [--format json|junit|explain]\n       probe --inspect PACT.json\n       probe --http|--messages PACT.json URL [--state URL] [--now CLOCK] [--format json|junit]"
+  let usage = "usage: probe --reference PACT.json HOST PORT [--state URL] [--base PATH] [--https]\n       probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] [--format json|junit|explain]\n       probe --inspect PACT.json\n       probe --http|--messages PACT.json URL [--state URL] [--now CLOCK] [--format json|junit]"
   if args.length() == 2 && args[1] == "--help" {
     @stdio.stdout.write(usage + "\n")
     return 0
+  }
+  if args.get(1) == Some("--reference") {
+    return reference(args)
   }
   if args.get(1) is Some("--http" | "--messages") {
     guard args.length() >= 4 else { fail(usage) }

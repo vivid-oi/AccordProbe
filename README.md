@@ -8,8 +8,8 @@ this project explores an independently usable portable MoonBit core.
 
 ## Install
 
-Run `moon add vivid-oi/accordprobe@0.1.0` in a consumer module and import
-`"vivid-oi/accordprobe"` in moon.pkg. The example below uses the source checkout.
+For the published baseline run `moon add vivid-oi/accordprobe@0.1.0` in a consumer module and import
+`"vivid-oi/accordprobe"` in moon.pkg. The examples and new features below use the 0.1.1 source checkout.
 
 Use the compiler and matching core version in .github/workflows/verify.yml.
 
@@ -187,7 +187,7 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   Unicode shorthand classes, properties (`\p{L}`, `\P{L}`), boundaries, case folding, anchors and counted
   groups are supported. Matching also supports lookahead, fixed-width lookbehind, numeric capture references and leading (?s) or (?m). See scalar_rules_test.mbt for examples. Generation uses a smaller grammar.
   Patterns allow 512 code units and inputs 65,536.
-- Calendar rules support date, time, datetime and timestamp with fixed-width
+- Calendar rules support date, time, datetime and timestamp with numeric and English
   Java formats such as `yyyy-MM-dd'T'HH:mm:ssXXX`. Years 0001–9999,
   leap days, offsets through ±18:00 and complete input consumption are checked.
   Two-digit years refer to 2000–2099. Unsupported tokens fail compilation.
@@ -238,17 +238,17 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   quotes, comments and Link URIs. Set-Cookie remains separate. Media parameters
   ignore order and charset case while retaining case-sensitive boundary values. Requests check extra fields strictly. Plain
   text regex uses whole-body matching. XML uses expanded names, attributes
-  and ordered same-name siblings. DTDs and mixed content are rejected.
+  and ordered same-name siblings. Direct text nodes are trimmed individually then joined at `#text`. Mixed content keeps children separate from direct text. Text and attribute matchers support AND and OR. DTDs are rejected.
 - `Generation::new(Provider, seed, now=utc, context=json)` creates a stream
   with a 32-byte seed. Call `stream.generate(Request, part)` to materialize
   a fresh part. Supports body paths, headers, query, path, status and message
   metadata by part kind. ProviderState uses provider context and MockServerURL
   uses consumer context. Other generators include RandomInt, RandomDecimal,
-  RandomHexadecimal, RandomString, RandomBoolean, Uuid, Regex and fixed-offset
+  RandomHexadecimal, RandomString, RandomBoolean, Uuid, Regex and zoned
   Date/Time/DateTime. See [examples and boundaries](generators_test.mbt).
   The clock takes ISO seconds with optional milliseconds and Z or a fixed offset.
-  Date formats support yyyy, yy, MM, dd, HH, mm, ss, S to SSS, X to XXX,
-  Z and quoted literals. Expressions accept now, today, yesterday, tomorrow, noon or midnight and signed adjustments from years through milliseconds. `today + 1 month - 2 days` clamps month ends then subtracts days. Append a zone as in `2024-03-09T12:00:00-05:00[America/New_York]`. A calendar day preserves noon, while 24 hours reaches 13:00 across this transition. Gaps and conflicting offsets fail. Folds retain a valid prior offset. Output includes the offset, not the zone label. Arbitrary regex synthesis is outside scope. Sampling uses ASCII witnesses and checks the result.
+  Date formats support yyyy, yy, M to MMMM, d and dd, E to EEEE, H/HH, h/hh with a, m/mm, s/ss, one to nine S characters (millisecond clock, padded zeros), X to XXX,
+  Z and quoted literals. Expressions accept now, today, yesterday, tomorrow, noon, midnight, next/last (e.g. `next Thursday`, `last month`, `next fortnight`) and signed adjustments from years through milliseconds. `today + 1 month - 2 days` clamps month ends then subtracts days. Append a zone as in `2024-03-09T12:00:00-05:00[America/New_York]`. A calendar day preserves noon, while 24 hours reaches 13:00 across this transition. Gaps and conflicting offsets fail. Folds retain a valid prior offset. Output includes the offset, not the zone label. Regex generation supports Unicode properties, numbered captures and assertion checks. A bounded alphabet and 16 attempts limit synthesis. Each candidate must fully match the original pattern. No verified sample produces an explicit error, even for some satisfiable patterns.
 - `verify_messages(source, handler, generation~)` preflights all messages.
   Supply a generation stream only for generated contracts. Prepare and
   Release receive a state name and parameters. Produce receives the description
@@ -277,7 +277,17 @@ the current milestone. The remaining work includes expanding regex dialect
 and scalar coercion coverage and testing additional live transports. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
 the baseline, milestones, and release acceptance criteria.
 
-For full Pact interoperability today, use the official Pact verifier.
+### Run the official engine explicitly
+
+Use this opt-in mode for reference semantics, including provider interactions outside the embedded implementation. It runs the installed Pact Verifier v1.5.2 via Node. It never retries a failed embedded run. Only use trusted contracts and test providers. A verification can change provider state.
+
+```sh
+npm ci --prefix examples/pact-js
+moon run --target wasm examples/interoperability
+moon run --target wasm cmd/probe -- --reference examples/paid-message.json 127.0.0.1 8080 --base /message --state http://127.0.0.1:8080/state
+```
+
+The first run starts a loopback fixture and checks HTTP and message contracts including failure and recovery. The second requires your provider. Use a DNS hostname or IPv4 address and port 1–65535. Add `--https` for TLS. Override the default Node CLI script with `ACCORDPROBE_PACT_CLI`. The CLI takes one V3.0.0 document with interactions or messages. It preflights input under the JSON limits above, passes an unchanged snapshot to the verifier and checks the report against the submitted descriptions, counts, result and exit code. A fresh temporary directory is removed after use. The summary includes descriptions and engine identity. It omits payloads. Exit codes are 0 for success, 1 for mismatches and 2 for invalid input, engine errors or inconsistent reports. Embedded generation, selection and JUnit options do not apply to this mode.
 
 Sources and precise licensing are recorded in [SOURCES.md](SOURCES.md).
 

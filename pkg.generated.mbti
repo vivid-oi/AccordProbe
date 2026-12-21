@@ -65,6 +65,7 @@ pub struct Exchange {
   // private fields
 }
 pub fn Exchange::check(Self, Int32, Map[String, String], Bytes) -> Array[Mismatch] raise ContractError
+pub fn Exchange::check_lines(Self, Int32, Array[(String, String)], Bytes) -> Array[Mismatch] raise ContractError
 pub fn Exchange::request_headers(Self) -> Map[String, String]
 
 pub struct Generation {

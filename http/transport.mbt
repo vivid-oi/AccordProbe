@@ -2,6 +2,7 @@
 priv struct Received {
   code : Int32
   headers : Map[String, String]
+  cookies : Array[String]
   bytes : Bytes
 }
 
@@ -56,7 +57,12 @@ async fn transfer(
     for name, value in reply.headers {
       fields[name.to_string().to_lower()] = value
     }
-    { code: reply.code, headers: fields, bytes: output.to_bytes(), }
+    {
+      code: reply.code,
+      headers: fields,
+      cookies: reply.cookies.map(cookie_line),
+      bytes: output.to_bytes(),
+    }
   })
 }
 
@@ -75,7 +81,14 @@ pub async fn replay(
     plan.request_headers(),
     plan.payload,
   )
-  plan.check(reply.code, reply.headers, reply.bytes)
+  let pairs = []
+  for key, value in reply.headers {
+    pairs.push((key, value))
+  }
+  for value in reply.cookies {
+    pairs.push(("set-cookie", value))
+  }
+  plan.check_lines(reply.code, pairs, reply.bytes)
 }
 
 ///|
@@ -150,4 +163,31 @@ pub async fn messages(
     },
     now~,
   )
+}
+
+///|
+fn cookie_line(cookie : @wire.Cookie) -> String {
+  let parts = [cookie.name + "=" + cookie.value]
+  if cookie.path is Some(p) {
+    parts.push("Path=" + p)
+  }
+  if cookie.expires_raw is Some(t) {
+    parts.push("Expires=" + t)
+  }
+  if cookie.max_age is Some(n) {
+    parts.push("Max-Age=" + n.to_string())
+  }
+  if cookie.domain is Some(d) {
+    parts.push("Domain=" + d)
+  }
+  if cookie.secure {
+    parts.push("Secure")
+  }
+  if cookie.http_only {
+    parts.push("HttpOnly")
+  }
+  for ext in cookie.extensions {
+    parts.push(ext)
+  }
+  parts.join("; ")
 }

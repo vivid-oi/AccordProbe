@@ -24,7 +24,7 @@
   details. This selected suite does not establish full conformance.
 - The interoperability example uses [Pact JS](https://github.com/pact-foundation/pact-js)
   16.0.4 and the official [Pact CLI](https://github.com/pact-foundation/pact-cli)
-  npm package 19.0.1 (both MIT) as test dependencies. The MoonBit provider,
+  npm package 19.0.1 (both MIT). The CLI is also an optional runtime dependency for --reference. The MoonBit provider,
   consumer example and differential cases are authored for this project.
   See [the example](examples/interoperability/README.md) for exact version
   and comparison scope.
@@ -66,3 +66,9 @@
   [Pact V3 values fixture](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/compatibility-suite/pact-compatibility-suite/fixtures/values-matcher-v3.json)
   and the [reference map comparison](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/rust/pact_matching/src/matchingrules.rs)
   as behavioral references (MIT). Payloads and MoonBit implementation are local.
+- [Pact XML comparison](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/rust/pact_matching/src/xml.rs)
+  and [date expression grammar](https://github.com/pact-foundation/pact-reference/blob/30dca219b8a4b673965a50b48909506fb8c6d9e2/rust/pact_models/src/generators/date_expression_parser.rs)
+  are MIT behavioral references. Cookie rendering follows the public fields and
+  wire order of moonbitlang/async 0.22.5 src/http/cookie.mbt (Apache-2.0,
+  Copyright 2025 International Digital Economy Academy). The CLI runs
+  Pact Verifier v1.5.2 as a separate process. No executable is bundled.

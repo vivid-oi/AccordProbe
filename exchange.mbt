@@ -239,6 +239,17 @@ pub fn LineExchange::check(
   lines : Array[(String, String)],
   data : Bytes,
 ) -> Array[Mismatch] raise ContractError {
+  self.plan.check_lines(status, lines, data)
+}
+
+///|
+/// Match a response from a client exposing repeated fields as separate pairs.
+pub fn Exchange::check_lines(
+  self : Exchange,
+  status : Int32,
+  lines : Array[(String, String)],
+  data : Bytes,
+) -> Array[Mismatch] raise ContractError {
   let fields : Map[String, Array[String]] = Map([])
   for i, p in lines {
     let key = p.0.to_lower()
@@ -254,7 +265,7 @@ pub fn LineExchange::check(
     }
     fields[key].push(p.1)
   }
-  self.plan.check_fields(status, Json(fields), data)
+  self.check_fields(status, Json(fields), data)
 }
 
 ///|

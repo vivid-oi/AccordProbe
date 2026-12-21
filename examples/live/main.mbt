@@ -101,6 +101,17 @@ async fn main {
             )
             connection.end_response()
             return
+          } else if request.path == "/cookies" && request.meth == Get {
+            connection.send_response(200, "ok", cookies=[
+              @wire.Cookie::Cookie(
+                "a",
+                "1",
+                expires_raw="Wed, 21 Oct 2037 07:28:00 GMT",
+              ),
+              @wire.Cookie::Cookie("b", "2", http_only=true),
+            ])
+            connection.end_response()
+            return
           } else if request.path == "/wire" && request.meth == Patch {
             guard body.read_all().json() is { "n": Number(5.0, ..), .. } &&
               request.headers.get(@wire.CaseInsensitiveString("x-test")) ==
@@ -254,6 +265,13 @@ async fn main {
       if mode == 1 {
         assert_true(invoice.stdout().contains("byte 2"))
       }
+    }
+    for second in ["2", "3", "2"] {
+      let cookie_case = @accordprobe.prepare_exchange(
+        "{\"method\":\"GET\",\"path\":\"/cookies\"}",
+        "{\"status\":200,\"headers\":{\"Set-Cookie\":[\"a=1; Expires=Wed, 21 Oct 2037 07:28:00 GMT\",\"b=\{second}; HttpOnly\"]}}",
+      )
+      assert_eq(@runner.replay(origin, cookie_case).is_empty(), second == "2")
     }
     let wire_case = @accordprobe.prepare_exchange(
       "{\"method\":\"PATCH\",\"path\":\"/wire\",\"headers\":{\"X-Test\":\"ok\"},\"body\":{\"n\":5}}",

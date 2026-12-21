@@ -9,8 +9,27 @@ fn calendar(
   let z = clock.offset
   let compact = if z == "Z" { "+0000" } else { z.replace_all(old=":", new="") }
   let zero = compact == "+0000" || compact == "-0000"
+  let hour = clock.seconds / 3600
+  let twelve = (hour + 11) % 12 + 1
+  let weekday = week_names[week_day(clock.year, clock.month, clock.day)]
+  let month = month_names[clock.month - 1]
   let parts : Map[String, String] = {
     "yyyy": year,
+    "M": clock.month.to_string(),
+    "MMM": month[:3].to_owned(),
+    "MMMM": month,
+    "d": clock.day.to_string(),
+    "EEEE": weekday,
+    "h": twelve.to_string(),
+    "hh": padded(twelve, 2),
+    "H": hour.to_string(),
+    "a": if hour < 12 {
+      "AM"
+    } else {
+      "PM"
+    },
+    "m": (clock.seconds / 60 % 60).to_string(),
+    "s": (clock.seconds % 60).to_string(),
     "yy": year[2:].to_owned(),
     "MM": padded(clock.month, 2),
     "dd": padded(clock.day, 2),
@@ -38,6 +57,12 @@ fn calendar(
       z
     },
     "Z": compact,
+  }
+  for key in ["E", "EE", "EEE"] {
+    parts[key] = weekday[:3].to_owned()
+  }
+  for width in 4..<=9 {
+    parts["SSSSSSSSS"[:width].to_owned()] = (ms + "000000")[:width].to_owned()
   }
   guard !format.is_empty() && format.length() <= 128 else {
     raise Invalid(at + ": invalid time format size")

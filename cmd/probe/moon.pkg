@@ -3,6 +3,8 @@ import {
   "vivid-oi/accordprobe/http" @runner,
   "moonbitlang/async",
   "moonbitlang/async/fs",
+  "moonbitlang/async/shell",
+  "moonbitlang/core/json",
   "moonbitlang/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/buffer",
