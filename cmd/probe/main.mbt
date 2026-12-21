@@ -34,7 +34,7 @@ async fn read_contract(path : String) -> @accordprobe.Contract {
 ///|
 async fn execute() -> Int32 {
   let args = @env.args()
-  let usage = "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] [--format json|junit]\n       probe --inspect PACT.json\n       probe --http|--messages PACT.json URL [--state URL] [--now CLOCK] [--format json|junit]"
+  let usage = "usage: probe PACT.json PROVIDER_ORIGIN [STATE_URL] [--interaction DESCRIPTION ...] [--format json|junit|explain]\n       probe --inspect PACT.json\n       probe --http|--messages PACT.json URL [--state URL] [--now CLOCK] [--format json|junit]"
   if args.length() == 2 && args[1] == "--help" {
     @stdio.stdout.write(usage + "\n")
     return 0
@@ -106,8 +106,8 @@ async fn execute() -> Int32 {
         if format is Some(_) {
           fail("--format may be specified once")
         }
-        if value != "json" && value != "junit" {
-          fail("--format must be json or junit")
+        if value != "json" && value != "junit" && value != "explain" {
+          fail("--format must be json, junit or explain")
         }
         format = Some(value)
       }
@@ -127,6 +127,8 @@ async fn execute() -> Int32 {
   }
   let report = if format == Some("junit") {
     session.junit()
+  } else if format == Some("explain") {
+    session.explain().stringify() + "\n"
   } else {
     session.report().stringify() + "\n"
   }

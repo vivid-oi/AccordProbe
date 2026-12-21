@@ -284,3 +284,7 @@ The last command runs a self-contained provider with a passing, failing and reco
 ## Rule lookup
 
 Compiled contracts retain a trie with distinct field, index and wildcard edges. Lookup ranks matching prefixes by exact segment count, depth and declaration order. Run `moon bench --target wasm` for a lookup-only comparison on 252 rules. The regression suite compares 8,450 concrete paths against the linear selector.
+
+### Diagnostic reports
+
+For the original session CLI use `--format explain` or call `Session::explain(limit=100)`. The JSON includes interaction indices, mismatch codes, JSON pointers, direct/inherited rule paths, weights and aggregate counts. It excludes values, descriptions and arbitrary transport errors. Field names are visible. Limit 1–1000 affects details only. Standard JSON and JUnit preserve their previous behavior and may contain untrusted error text.
