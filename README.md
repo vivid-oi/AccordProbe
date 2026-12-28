@@ -32,8 +32,8 @@ longer-term direction and its acceptance criteria.
 
 ## Install
 
-Run `moon add vivid-oi/accordprobe@0.1.1` in a consumer module and import
-`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.1 source checkout.
+Run `moon add vivid-oi/accordprobe@0.1.2` in a consumer module and import
+`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.2 source checkout.
 
 Use the compiler and matching core version in .github/workflows/verify.yml.
 
