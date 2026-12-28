@@ -19,16 +19,16 @@ pub(all) enum Event {
 ///|
 /// A sequential runner independent of an I/O backend. Only accept() mutates it;
 /// invalid event kinds leave the pending action unchanged.
-pub struct Session {
-  priv contract : Contract
-  priv mut index : Int32
-  priv mut phase : Int32
-  priv mut attempted : Int32
-  priv mut remaining : Int32
-  priv mut stop : Bool
-  priv mut mismatches : Array[Mismatch]
-  priv mut errors : Array[String]
-  priv reports : Array[Json]
+struct Session {
+  contract : Contract
+  mut index : Int32
+  mut phase : Int32
+  mut attempted : Int32
+  mut remaining : Int32
+  mut stop : Bool
+  mut mismatches : Array[Mismatch]
+  mut errors : Array[String]
+  reports : Array[Json]
 }
 
 ///|

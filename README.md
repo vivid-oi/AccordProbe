@@ -204,10 +204,9 @@ immutable and returned JSON is detached. No performance advantage is claimed.
 
 ## Engineering
 
-Verified toolchain: compiler/core 0.10.19+bee578715, recognized `moon.mod` and
-`moon.pkg` format. Pure core targets Wasm, Wasm-GC, JavaScript and Native.
-CI also runs the Wasm verification and live CLI tests with compiler/core
-1.0.0-rc2+ca74ebe6d to detect changes in parser behavior.
+Verified toolchain: compiler/core 1.0.0-rc3+59b6157b9, used by every CI job.
+The module uses the `moon.mod` and `moon.pkg` formats. Pure core targets Wasm,
+Wasm-GC, JavaScript and Native.
 Run `moon fmt --check`, `moon info`, `moon check --target all --deny-warn` and
 tests on each target; native execution requires a C compiler.
 

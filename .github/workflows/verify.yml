@@ -15,8 +15,8 @@ jobs:
           node-version: '22'
       - uses: hustcer/setup-moonbit@v1.22
         with:
-          version: 0.10.19+bee578715
-          core-version: 0.10.19+bee578715
+          version: 1.0.0-rc3+59b6157b9
+          core-version: 1.0.0-rc3+59b6157b9
       - run: moon update
       - run: moon fmt --check
       - run: moon run checks/import-vectors.mbtx
@@ -33,20 +33,6 @@ jobs:
       - run: moon run --target ${{ matrix.target }} examples/demo
       - run: moon run --target wasm examples/live -- moon wasm
         if: matrix.target == 'wasm'
-  wasm-rc2:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hustcer/setup-moonbit@v1.22
-        with:
-          version: 1.0.0-rc2+ca74ebe6d
-          core-version: 1.0.0-rc2+ca74ebe6d
-      - run: moon update
-      - run: moon check --target wasm --deny-warn
-      - run: moon build --target wasm --deny-warn
-      - run: moon test --target wasm --deny-warn
-      - run: moon run --target wasm examples/live -- moon wasm
   pact-interoperability:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -59,8 +45,8 @@ jobs:
           cache-dependency-path: examples/pact-js/package-lock.json
       - uses: hustcer/setup-moonbit@v1.22
         with:
-          version: 0.10.19+bee578715
-          core-version: 0.10.19+bee578715
+          version: 1.0.0-rc3+59b6157b9
+          core-version: 1.0.0-rc3+59b6157b9
       - run: moon update
       - run: npm ci --prefix examples/pact-js
       - uses: actions/checkout@v4
@@ -98,8 +84,8 @@ jobs:
           }
       - uses: hustcer/setup-moonbit@v1.22
         with:
-          version: 0.10.19+bee578715
-          core-version: 0.10.19+bee578715
+          version: 1.0.0-rc3+59b6157b9
+          core-version: 1.0.0-rc3+59b6157b9
       - run: moon update
       - run: moon build --target native --deny-warn
       - run: moon test --target native --deny-warn

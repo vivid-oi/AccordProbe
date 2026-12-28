@@ -5,11 +5,11 @@ pub(all) enum Mode {
 }
 
 ///|
-pub struct Generation {
-  priv rng : @random.Rand
-  priv mode : Mode
-  priv now : String
-  priv state : Map[String, Json]
+struct Generation {
+  rng : @random.Rand
+  mode : Mode
+  now : String
+  state : Map[String, Json]
 }
 
 ///|

@@ -4,11 +4,11 @@ pub suberror ContractError {
 }
 
 ///|
-pub struct Contract {
-  priv source : Json
-  priv matchers : Array[RuleIndex]
-  priv requests : Array[RequestExample]
-  priv response_media : Array[JsonMedia?]
+struct Contract {
+  source : Json
+  matchers : Array[RuleIndex]
+  requests : Array[RequestExample]
+  response_media : Array[JsonMedia?]
 }
 
 ///|
