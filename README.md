@@ -6,6 +6,30 @@ This community implementation is not an official Pact integration or a claim of
 full Pact compatibility. Upstream recommends Rust FFI for new implementations;
 this project explores an independently usable portable MoonBit core.
 
+## Supported scope
+
+| Area | What works today |
+| --- | --- |
+| HTTP interactions | GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS with query, headers and provider states |
+| Bodies | JSON, UTF-8 text, XML, multipart/form-data and declared binary types |
+| Asynchronous messages | Contents and metadata through a callback or an HTTP message endpoint |
+| Matching rules | Type, bounds, regex, equality, numeric, calendar, content type and dictionary values, combined with AND or OR |
+| Generators | Random values, Uuid, Regex, Date/Time/DateTime, ProviderState and MockServerURL |
+| Reports | JSON and JUnit, with exit codes 0, 1 and 2 |
+
+All 226 request, response and message cases in the pinned Pact V3 suite return
+the expected verdict, as listed in the [matrix](docs/matrix.md). CI also compares
+100 generated HTTP interactions with the official Pact Verifier. Limits for each
+area are described below. Unsupported input is rejected with an error.
+
+Out of scope: Pact V4, Pact Broker and plugins. Equivalence with the reference
+verifier has not been established for every regex dialect, scalar coercion,
+generator and transport.
+
+Planned follow-up work extends regex dialect and scalar coercion coverage and
+tests more live transports. The [roadmap](docs/pact-v3-roadmap.md) records this
+longer-term direction and its acceptance criteria.
+
 ## Install
 
 Run `moon add vivid-oi/accordprobe@0.1.1` in a consumer module and import
@@ -21,8 +45,66 @@ moon run --target wasm examples/live -- moon wasm
 ```
 
 Expect exit 0 and “HTTP/CLI integration passed”. The loopback server uses an
-ephemeral port. The CLI has a strict legacy profile and opt-in --http and
---messages modes documented below.
+ephemeral port.
+
+## Quick start
+
+### Check a response in a MoonBit test
+
+Import the package for tests in `moon.pkg`:
+
+```moonbit
+import {
+  "vivid-oi/accordprobe",
+} for "test"
+```
+
+Then compile a contract and match a response. No HTTP server is involved.
+
+```moonbit
+///|
+test "the order API still satisfies its consumer" {
+  let pact =
+    #|{
+    #|  "consumer": { "name": "orders-ui" },
+    #|  "provider": { "name": "orders-api" },
+    #|  "metadata": { "pactSpecification": { "version": "3.0.0" } },
+    #|  "interactions": [{
+    #|    "description": "an existing order",
+    #|    "request": { "method": "GET", "path": "/orders/7" },
+    #|    "response": {
+    #|      "status": 200,
+    #|      "body": { "id": 7, "state": "paid" },
+    #|      "matchingRules": {
+    #|        "body": { "$.id": { "matchers": [{ "match": "type" }] } }
+    #|      }
+    #|    }
+    #|  }]
+    #|}
+  let contract = @accordprobe.compile(pact)
+
+  // The type rule accepts another integer ID.
+  let passing = contract.match_response(
+    0, 200, "application/json", "{\"id\":42,\"state\":\"paid\"}",
+  )
+  assert_eq(passing.length(), 0)
+
+  // "state" has no rule, so its value must be equal.
+  let failing = contract.match_response(
+    0, 200, "application/json", "{\"id\":42,\"state\":\"cancelled\"}",
+  )
+  assert_eq(failing.map(m => m.path), ["/body/state"])
+}
+```
+
+### Verify a running provider
+
+```sh
+moon run --target wasm cmd/probe -- --http examples/order.pact.json http://localhost:8080 --state http://localhost:8080/state
+```
+
+`--http` is the recommended mode for HTTP contracts. See
+[HTTP verification](#http-verification) for its options and state hooks.
 
 ## Library workflow
 
@@ -59,6 +141,51 @@ Only `Done` permits a complete `report()`; `exit_code()` returns 0 for success,
 
 ## HTTP verification
 
+Use `--http` for HTTP contracts and `--messages` for asynchronous messages.
+
+```sh
+moon run --target wasm cmd/probe -- --http examples/order.pact.json http://localhost:8080 --state http://localhost:8080/state
+moon run --target wasm cmd/probe -- --messages examples/paid-message.json http://localhost:8080/message --format junit
+moon run --target wasm examples/live -- moon wasm
+```
+
+`--http` replays all methods and body types in the scope table, sends request
+headers such as `Accept`, and applies request generators. Add `--state URL` when
+the contract declares provider states. Both modes accept `--now` and `--format`
+with json or junit. Exit 0 means success, 1 mismatch, 2 invalid input or
+execution error.
+
+The message endpoint receives a POST containing description and providerStates.
+Return the raw message body, Content-Type and optional Pact-Message-Metadata
+(standard Base64 of a JSON object). State parameters supply generator context.
+The last command needs no provider. It runs a self-contained one with a passing,
+failing and recovered message.
+
+The state endpoint receives POST JSON
+`{"state":"order exists","params":{"id":7},"action":"setup"}` and later
+`action:"teardown"`. It must accept teardown after partially failed setup;
+any non-2xx response fails the hook. Contracts with states require an explicit
+hook URL before any network request. Stateless contracts need only the origin.
+Hooks execute against disposable test data controlled by the provider owner.
+
+With `--http`, a setup hook must return an empty body or a JSON object. The
+object's keys feed the request generators of that interaction.
+
+HTTP(S) origins have no path prefix, credentials, query or fragment; state
+and message URLs may include a path. No redirects/retries/authentication are added. Each exchange
+has a 5-second deadline and a 1 MB response-body limit, including hooks. Input
+files are bounded to 4 MB and strictly decoded as UTF-8 before contract validation.
+HTTP headers are handled by `moonbitlang/async`; TLS uses its default trust roots.
+Current integration tests exercise loopback HTTP, not external TLS servers.
+Process termination/cancellation cannot guarantee external-state cleanup.
+
+### Strict positional mode
+
+`probe PACT.json ORIGIN [STATE_URL]` applies the stricter
+[implemented profile](#implemented-profile): GET and JSON POST only, and no
+request headers other than a JSON POST's Content-Type. It is also the mode that
+supports `--interaction` and `--format explain`.
+
 Use the offline inspection command to check a contract before starting the
 provider. It applies the same input limits and compiler as verification. The
 JSON summary identifies the two parties and lists each interaction's method,
@@ -90,7 +217,7 @@ moon run --target wasm cmd/probe -- examples/create-order.pact.json http://127.0
 The `vivid-oi/accordprobe/http` package exposes async `verify(contract, origin,
 state_url?)` on Wasm and Native. The CLI reads a user-supplied Pact file and
 prints JSON to stdout by default. Diagnostics go to stderr. Its process exit codes
-have the same 0/1/2 meanings. For an already running provider:
+have the same 0/1/2 meanings. To run the strict mode against a provider:
 
 ```sh
 moon update
@@ -99,13 +226,6 @@ moon run --target wasm cmd/probe -- examples/order.pact.json http://127.0.0.1:80
 
 Pass `--format junit` to produce a JUnit XML report for CI. The same verification
 exit codes apply. See [report integration](docs/usage.md#publish-a-ci-test-report).
-
-The state endpoint receives POST JSON
-`{"state":"order exists","params":{"id":7},"action":"setup"}` and later
-`action:"teardown"`. It must accept teardown after partially failed setup;
-any non-2xx response fails the hook. Contracts with states require an explicit
-hook URL before any network request. Stateless contracts need only the origin.
-Hooks execute against disposable test data controlled by the provider owner.
 
 The create-order example sends a POST with a structured JSON body to a test
 provider. `PostJson(target, payload)` supplies the encoded target and serialized
@@ -124,15 +244,10 @@ query parameters from `examples/search.pact.json`. It also verifies a status-onl
 204 and a POST request with provider state setup and cleanup. See
 [usage scenarios](docs/usage.md) for downstream integration.
 
-HTTP(S) origins have no path prefix, credentials, query or fragment; state URLs
-may include a path. No redirects/retries/authentication are added. Each exchange
-has a 5-second deadline and a 1 MB response-body limit, including hooks. Input
-files are bounded to 4 MB and strictly decoded as UTF-8 before contract validation.
-HTTP headers are handled by `moonbitlang/async`; TLS uses its default trust roots.
-Current integration tests exercise loopback HTTP, not external TLS servers.
-Process termination/cancellation cannot guarantee external-state cleanup.
-
 ## Implemented profile
+
+These limits apply to `compile`, `Session` and the strict positional CLI. The
+`--http` and `--messages` modes accept the wider scope listed at the top.
 
 - Specification version exactly 3.0.0, with 1..256 uniquely described GET or POST interactions.
 - POST requires a JSON object or array. The verifier sends it with
@@ -196,8 +311,8 @@ Process termination/cancellation cannot guarantee external-state cleanup.
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
 
 The original positional CLI excludes generators, request rules, Broker, messages,
-plugins, XML and multipart. Use the library APIs below for offline comparison,
-generation and message verification. Unsupported live input raises
+plugins, XML and multipart. Use `--http`, `--messages` or the library APIs below
+for the supported ones. Unsupported live input raises
 `ContractError`; it is never treated as a passing check. Invalid actual JSON
 also raises instead of yielding an empty mismatch report. Source plans are
 immutable and returned JSON is detached. No performance advantage is claimed.
@@ -270,16 +385,7 @@ unaltered Pact JS V3 contract against a live MoonBit provider, checks a delibera
 regression, and compares matched and mismatched cases with a pinned official
 Pact Verifier in CI. Both runners must reject a changed charset parameter name.
 
-## Final delivery target
-
-The final delivery target is **complete Pact V3 provider-verification
-compatibility**, covering both HTTP request/response interactions and
-asynchronous message interactions. The implemented profile above describes
-the current milestone. The remaining work includes expanding regex dialect
-and scalar coercion coverage and testing additional live transports. The [compatibility roadmap](docs/pact-v3-roadmap.md) specifies
-the baseline, milestones, and release acceptance criteria.
-
-### Run the official engine explicitly
+## Run the official engine explicitly
 
 Use this opt-in mode for reference semantics, including provider interactions outside the embedded implementation. It runs the installed Pact Verifier v1.5.2 via Node. It never retries a failed embedded run. Only use trusted contracts and test providers. A verification can change provider state.
 
@@ -295,19 +401,9 @@ Sources and precise licensing are recorded in [SOURCES.md](SOURCES.md).
 
 ## Extended provider transport
 
-Call `prepare_exchange(request_json, response_json)` then `@runner.replay(origin, plan)` with the http package on Wasm or Native. Supports GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS, JSON, UTF-8 text/XML and declared binary bodies. Common list headers are combined. Transport-managed and unsafe repeated request fields fail before dispatch. Response headers use the async client's normalized map. The existing CLI profile remains available. See examples/live for a PATCH loopback test.
+Call `prepare_exchange(request_json, response_json)` then `@runner.replay(origin, plan)` with the http package on Wasm or Native. Supports GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS, JSON, UTF-8 text/XML and declared binary bodies. Common list headers are combined. Transport-managed and unsafe repeated request fields fail before dispatch. Response headers use the async client's normalized map. The `--http` CLI mode uses this transport. See examples/live for a PATCH loopback test.
 
 `@runner.provider(source, origin, state_url=url, now=clock)` replays a V3 HTTP document. Each setup hook may return an empty body or a JSON object. Keys feed request generators for one interaction only. Conflicts stop dispatch, cleanup runs in reverse and a cleanup failure blocks subsequent sends. Use a fixed ISO clock for temporal generation. Static examples are checked before setup. Dynamic generator validity is checked after setup and before dispatch. `Verification` exposes code, report() and junit().
-
-### HTTP and asynchronous CLI
-
-```sh
-moon run --target wasm cmd/probe -- --http examples/order.pact.json http://localhost:8080 --state http://localhost:8080/state
-moon run --target wasm cmd/probe -- --messages examples/paid-message.json http://localhost:8080/message --format junit
-moon run --target wasm examples/live -- moon wasm
-```
-
-The last command runs a self-contained provider with a passing, failing and recovered message. The message endpoint receives a POST containing description and providerStates. Return the raw message body, Content-Type and optional Pact-Message-Metadata (standard Base64 of a JSON object). State parameters supply generator context. Both modes accept --now and --format json or junit. Exit 0 means success, 1 mismatch, 2 invalid input or execution error.
 
 ### Multipart forms
 
