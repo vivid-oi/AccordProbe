@@ -222,6 +222,16 @@ fn scalar_examples() -> Array[Example] raise {
       #|{"status":200,"body":{"value":1},"matchingRules":{"body":{"$.value":{"matchers":[{"match":"integer"}]}}}}
     ),
   )
+  let choice = @accordprobe.parse_json(
+    (
+      #|{"status":200,"body":{"value":"paid"},"matchingRules":{"body":{"$.value":{"matchers":[{"match":"regex","regex":"paid|open|open-[a-z]+"}]}}}}
+    ),
+  )
+  let identifier = @accordprobe.parse_json(
+    (
+      #|{"status":200,"body":{"value":1234567890123456789},"generators":{"body":{"$.value":{"type":"RandomInt"}}}}
+    ),
+  )
   let literal = @accordprobe.parse_json(
     (
       #|{"status":200,"body":{"value":1.250}}
@@ -238,6 +248,30 @@ fn scalar_examples() -> Array[Example] raise {
       "regex rejects a non-matching order ID",
       regex,
       "\"ORD-45A\"",
+      Some("/body/value"),
+    ),
+    scalar_example(
+      "regex tries every alternative against the whole value",
+      choice,
+      "\"open-late\"",
+      None,
+    ),
+    scalar_example(
+      "regex rejects a partial match",
+      choice,
+      "\"unpaid\"",
+      Some("/body/value"),
+    ),
+    scalar_example(
+      "response generators leave a 19-digit identifier as the expectation",
+      identifier,
+      "1234567890123456789",
+      None,
+    ),
+    scalar_example(
+      "19-digit identifiers differ by one",
+      identifier,
+      "1234567890123456788",
       Some("/body/value"),
     ),
     scalar_example("decimal matches an exponent token", decimal, "2e0", None),
@@ -440,7 +474,7 @@ async fn main {
   let mut deliveries = 0
   let actions = []
   let mut requests = 0
-  let generated_values : Map[String, String] = Map([])
+  let replies : Map[String, Reply] = Map([])
   let mut unexpected = 0
   let mut current = {
     name: "generated contract agrees",
@@ -493,16 +527,20 @@ async fn main {
           connection.end_response()
           return
         }
-        if request.meth == Get &&
-          generated_values.get(request.path) is Some(payload) {
+        if replies.get(request.path) is Some(reply) {
+          let received = body.read_all().text()
           connection.send_response(
-            200,
+            if received == reply.request {
+              200
+            } else {
+              400
+            },
             "paired",
             extra_headers=Map([
-              (@wire.CaseInsensitiveString("content-type"), "application/json"),
+              (@wire.CaseInsensitiveString("content-type"), reply.media),
             ]),
           )
-          connection.write(payload)
+          connection.write(reply.body)
           connection.end_response()
           return
         }
@@ -592,7 +630,7 @@ async fn main {
       assert_eq(unexpected, 0)
       println(example.name + ": agreed")
     }
-    paired(moon, node, scratch, reference_report, port, generated_values)
+    paired(moon, node, scratch, reference_report, port, replies)
     current = {
       name: "charset parameter name case",
       request: { "method": "GET", "path": "/media" },

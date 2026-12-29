@@ -1,4 +1,12 @@
 ///|
+/// What the provider expects to receive and then returns for one interaction.
+priv struct Reply {
+  request : String
+  media : String
+  body : String
+}
+
+///|
 /// Use the interaction description as a stable join key. Neither execution
 /// order nor the verifier's top-level failure status proves per-case agreement.
 async fn paired(
@@ -7,16 +15,16 @@ async fn paired(
   path : String,
   report : String,
   port : String,
-  values : Map[String, String],
+  replies : Map[String, Reply],
 ) -> Unit {
   let items : Array[Json] = []
   let expected : Map[String, Bool] = Map([])
-  for i in 0..<100 {
+  for i in 0..<120 {
     let url = "/generated/" + i.to_string()
     let label = "case-" + i.to_string()
     let ok = i % 2 == 0
     let n = 17 + i * 31
-    let (sample, rule, actual) : (Json, Json, Json) = match i / 2 % 5 {
+    let (sample, rule, actual) : (Json, Json, Json) = match i / 2 % 6 {
       0 =>
         (
           Json(n),
@@ -53,7 +61,7 @@ async fn paired(
             Json(false)
           },
         )
-      _ =>
+      4 =>
         (
           Json("red"),
           { "match": "type" },
@@ -63,17 +71,48 @@ async fn paired(
             Json(n)
           },
         )
+      _ =>
+        (
+          Json("sku"),
+          { "match": "regex", "regex": "[a-z]+|[a-z]+-[0-9]+" },
+          Json("sku-" + n.to_string() + (if ok { "" } else { "x" })),
+        )
     }
-    let body : Json = { "value": actual, "sequence": n }
-    values[url] = body.stringify()
+    // Forms send their fields in another order than the example.
+    let (request, reply, example) : (Json, Reply, Json) = match
+      (sample, actual) {
+      (String("sku"), String(value)) => {
+        let media = "application/x-www-form-urlencoded"
+        let note = "note=a+b%26c&sequence=\{n}"
+        (
+          {
+            "method": "POST",
+            "path": url,
+            "headers": { "Content-Type": media },
+            "body": note,
+          },
+          { request: note, media, body: "value=\{value}&sequence=\{n}", },
+          "sequence=\{n}&value=sku",
+        )
+      }
+      _ => {
+        let body : Json = { "value": actual, "sequence": n }
+        (
+          { "method": "GET", "path": url },
+          { request: "", media: "application/json", body: body.stringify(), },
+          { "value": sample, "sequence": n },
+        )
+      }
+    }
+    replies[url] = reply
     expected[label] = ok
     items.push({
       "description": label,
-      "request": { "method": "GET", "path": url },
+      "request": request,
       "response": {
         "status": 200,
-        "headers": { "Content-Type": "application/json" },
-        "body": { "value": sample, "sequence": n },
+        "headers": { "Content-Type": reply.media },
+        "body": example,
         "matchingRules": { "body": { "$.value": { "matchers": [rule] } } },
       },
     })
@@ -97,7 +136,7 @@ async fn paired(
   ]).output()
   guard result.exit_code() == 1 &&
     @json.parse(result.stdout()) is { "interactions": Array(probe_rows), .. } &&
-    probe_rows.length() == 100 else {
+    probe_rows.length() == 120 else {
     fail("extended CLI: " + result.stderr() + result.stdout())
   }
   let observed = Map([])
@@ -114,7 +153,7 @@ async fn paired(
     }
     observed[name] = diffs.is_empty()
     if !diffs.is_empty() {
-      guard diffs is [{ "path": "/body/value", .. }] else {
+      guard diffs is [{ "path": "/body/value" | "/body/value/0", .. }] else {
         fail(name + ": unexpected mismatch")
       }
     }
@@ -133,8 +172,8 @@ async fn paired(
   guard other.exit_code() == 1 &&
     @json.parse(@fs.read_file(report[:]).text())
     is { "interactionResults": Array(rows), "errors": Array(errors), .. } &&
-    rows.length() == 100 &&
-    errors.length() == 50 else {
+    rows.length() == 120 &&
+    errors.length() == 60 else {
     fail("reference batch failed " + other.stderr())
   }
   for row in rows {
@@ -156,7 +195,7 @@ async fn paired(
             "isolated divergent interaction: " +
             item.stringify() +
             " actual body: " +
-            values[url],
+            replies[url].body,
           )
         }
       }
@@ -165,5 +204,5 @@ async fn paired(
     expected.remove(label)
   }
   assert_true(expected.is_empty())
-  println("100 paired interactions agreed (50 positive, 50 negative)")
+  println("120 paired interactions agreed (60 positive, 60 negative)")
 }

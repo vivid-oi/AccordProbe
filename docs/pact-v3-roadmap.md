@@ -22,11 +22,12 @@ relative and IANA clocks, repeated HTTP fields and binary signatures.
 The 226 fragment cases are supplemented by focused tests for these features.
 The charset parameter-name regression now requires matching verdicts.
 Extended CLI modes replay HTTP and asynchronous messages. The differential
-suite includes 100 additional generated interactions.
+suite includes 120 additional generated interactions.
 
 | Additional coverage | Reproducible checks | Limits |
 | --- | --- | --- |
 | Lookaround, captures, flags | scalar_rules_test.mbt, witness_test.mbt | Bounded synthesis with full-match validation. |
+| URL-encoded forms | form_body_test.mbt, examples/interoperability | Decoded fields. Bytes that are not UTF-8 compare by their escapes. |
 | Mixed XML, #text and attribute OR | xml_mixed_test.mbt | DTD rejected. Direct text trimmed per node. |
 | Relative weekdays, month labels, meridiem | civil_test.mbt | English, millisecond source precision. |
 | Reference CLI | examples/interoperability, cmd/probe/reference_wbtest.mbt | Explicit Node dependency, HTTP and asynchronous provider loopback. No implicit fallback. |

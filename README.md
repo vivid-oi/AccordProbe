@@ -11,7 +11,7 @@ this project explores an independently usable portable MoonBit core.
 | Area | What works today |
 | --- | --- |
 | HTTP interactions | GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS with query, headers and provider states |
-| Bodies | JSON, UTF-8 text, XML, multipart/form-data and declared binary types |
+| Bodies | JSON, UTF-8 text, XML, URL-encoded forms, multipart/form-data and declared binary types |
 | Asynchronous messages | Contents and metadata through a callback or an HTTP message endpoint |
 | Matching rules | Type, bounds, regex, equality, numeric, calendar, content type and dictionary values, combined with AND or OR |
 | Generators | Random values, Uuid, Regex, Date/Time/DateTime, ProviderState and MockServerURL |
@@ -19,7 +19,7 @@ this project explores an independently usable portable MoonBit core.
 
 All 226 request, response and message cases in the pinned Pact V3 suite return
 the expected verdict, as listed in the [matrix](docs/matrix.md). CI also compares
-100 generated HTTP interactions with the official Pact Verifier. Limits for each
+120 generated HTTP interactions with the official Pact Verifier. Limits for each
 area are described below. Unsupported input is rejected with an error.
 
 Out of scope: Pact V4, Pact Broker and plugins. Equivalence with the reference
@@ -32,8 +32,8 @@ longer-term direction and its acceptance criteria.
 
 ## Install
 
-Run `moon add vivid-oi/accordprobe@0.1.2` in a consumer module and import
-`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.2 source checkout.
+Run `moon add vivid-oi/accordprobe@0.1.3` in a consumer module and import
+`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.3 source checkout.
 
 Use the compiler and matching core version in .github/workflows/verify.yml.
 
@@ -204,7 +204,8 @@ locations and nesting errors include the zero-based UTF-16 offset.
 
 To reproduce a failure in a contract with several interactions, pass
 `--interaction DESCRIPTION` after the provider origin and any state URL.
-Descriptions are exact and case sensitive. Repeat the flag to select several
+Descriptions are exact and case sensitive. A description shared by several
+provider states selects all of them. Repeat the flag to select several
 interactions. The verifier compiles the entire Pact first and runs the selected
 interactions in their original order. Unknown or repeated descriptions exit
 with 2 before any request. The report and state setup cover only the selection.
@@ -249,7 +250,7 @@ query parameters from `examples/search.pact.json`. It also verifies a status-onl
 These limits apply to `compile`, `Session` and the strict positional CLI. The
 `--http` and `--messages` modes accept the wider scope listed at the top.
 
-- Specification version exactly 3.0.0, with 1..256 uniquely described GET or POST interactions.
+- Specification version exactly 3.0.0, with 1..256 GET or POST interactions.
 - POST requires a JSON object or array. The verifier sends it with
   `Content-Type: application/json`. The Pact may omit that header or specify it as
   a string or a single-element string array. Field names and the bare JSON
@@ -286,6 +287,7 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
   indices, `.*` and `[*]`. Exact segments score twice a wildcard. Ties
   favor the longer path then declaration order. Groups support AND and OR.
   Type rules cascade into nested objects and repeat examples for longer arrays.
+  A field path on an array root selects nothing, so write `$[*].id` instead of `$.id`.
   A direct field wildcard checks extra keys against the lexically first example field.
   Bounds apply at the declared level. A comparison visits at most 100,000 nodes.
 - `integer`, `decimal` and `number` body rules distinguish JSON
@@ -295,10 +297,14 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
   JSON input allows 1M UTF-16 code units and at most 32 nested objects or
   arrays, counting the root container and empty containers. The same limit
   covers opaque metadata and extra fields in parsed responses. Duplicate decoded keys
-  are rejected. Plain integers retain the 15-digit limit and reject `-0`.
-  Numbers have a 128-character token limit and explicit exponents are bounded
-  to ±128. HTTP status and array bounds require integer tokens.
-- Regex searches scalar text, including numeric tokens. Dot excludes LF.
+  are rejected. Integers compare digit by digit at any length and reject `-0`.
+  Pact Verifier reads integers beyond 64 bits as floating point, so its verdict
+  can differ there. Numbers have a 128-character token limit and explicit
+  exponents are bounded to ±128. HTTP status and array bounds require integer
+  tokens.
+- A regex must match the whole scalar text, as in the official verifier. Use
+  `.*` around a pattern to look inside a value. A number is matched as written
+  in the JSON. Dot excludes LF.
   Unicode shorthand classes, properties (`\p{L}`, `\P{L}`), boundaries, case folding, anchors and counted
   groups are supported. Matching also supports lookahead, fixed-width lookbehind, numeric capture references and leading (?s) or (?m). See scalar_rules_test.mbt for examples. Generation uses a smaller grammar.
   Patterns allow 512 code units and inputs 65,536.
@@ -309,9 +315,15 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
 - Up to 16 provider states per interaction, with object parameters. Compilation
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
+- One description may cover several interactions when their provider states or
+  state parameters differ. Repeating both is an error. JSON reports list the
+  state names of each interaction in `provider_states`. JUnit adds them to a
+  shared description, as in `get user (given user exists)`.
+- Response `generators` are accepted and not executed. They feed the consumer's
+  mock server, so the provider is compared with the recorded example.
 
-The original positional CLI excludes generators, request rules, Broker, messages,
-plugins, XML and multipart. Use `--http`, `--messages` or the library APIs below
+The original positional CLI excludes request generators, request rules, Broker, messages,
+plugins, XML and forms. Use `--http`, `--messages` or the library APIs below
 for the supported ones. Unsupported live input raises
 `ContractError`; it is never treated as a passing check. Invalid actual JSON
 also raises instead of yielding an empty mismatch report. Source plans are
@@ -350,8 +362,8 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   Repeated queries preserve order. Scalar header rules see joined values.
   Common list headers (Accept, Link, Via, Vary and others) split outside
   quotes, comments and Link URIs. Set-Cookie remains separate. Media parameters
-  ignore order and charset case while retaining case-sensitive boundary values. Requests check extra fields strictly. Plain
-  text regex uses whole-body matching. XML uses expanded names, attributes
+  ignore order and charset case while retaining case-sensitive boundary values. Requests check extra fields strictly.
+  XML uses expanded names, attributes
   and ordered same-name siblings. Direct text nodes are trimmed individually then joined at `#text`. Mixed content keeps children separate from direct text. Text and attribute matchers support AND and OR. DTDs are rejected.
 - `Generation::new(Provider, seed, now=utc, context=json)` creates a stream
   with a 32-byte seed. Call `stream.generate(Request, part)` to materialize
@@ -401,9 +413,15 @@ Sources and precise licensing are recorded in [SOURCES.md](SOURCES.md).
 
 ## Extended provider transport
 
-Call `prepare_exchange(request_json, response_json)` then `@runner.replay(origin, plan)` with the http package on Wasm or Native. Supports GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS, JSON, UTF-8 text/XML and declared binary bodies. Common list headers are combined. Transport-managed and unsafe repeated request fields fail before dispatch. Response headers use the async client's normalized map. The `--http` CLI mode uses this transport. See examples/live for a PATCH loopback test.
+Call `prepare_exchange(request_json, response_json)` then `@runner.replay(origin, plan)` with the http package on Wasm or Native. Supports GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS, JSON, UTF-8 text/XML, forms and declared binary bodies. Common list headers are combined. Transport-managed and unsafe repeated request fields fail before dispatch. Response headers use the async client's normalized map. The `--http` CLI mode uses this transport. See examples/live for a PATCH loopback test.
 
 `@runner.provider(source, origin, state_url=url, now=clock)` replays a V3 HTTP document. Each setup hook may return an empty body or a JSON object. Keys feed request generators for one interaction only. Conflicts stop dispatch, cleanup runs in reverse and a cleanup failure blocks subsequent sends. Use a fixed ISO clock for temporal generation. Static examples are checked before setup. Dynamic generator validity is checked after setup and before dispatch. `Verification` exposes code, report() and junit().
+
+### URL-encoded forms
+
+An `application/x-www-form-urlencoded` body is a string in the contract, e.g. `"user=a+b&next=%2Fhome"`. Requests send it unchanged. Comparison decodes both sides, so field order and equivalent escapes do not matter. Missing and additional fields are mismatches, and repeated values keep their order.
+
+Match a field with `$.user` or `$['tags[]']` and one repeated value with `$.tag[1]` or `$.tag[*]`. A rule other than equality on the field itself also accepts another number of values, within `min` and `max` when given. Values are text: `integer` accepts unsigned digits, `decimal` and `number` any decimal spelling. A request generator such as `$.user` replaces the first value of that field. See form_body_test.mbt.
 
 ### Multipart forms
 
