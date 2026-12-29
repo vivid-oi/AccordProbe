@@ -169,7 +169,9 @@ hook URL before any network request. Stateless contracts need only the origin.
 Hooks execute against disposable test data controlled by the provider owner.
 
 With `--http`, a setup hook must return an empty body or a JSON object. The
-object's keys feed the request generators of that interaction.
+object's keys feed the request generators of that interaction. Parameters
+recorded in the contract supply the keys that no hook returns. If two states
+record the same key, the later one applies.
 
 HTTP(S) origins have no path prefix, credentials, query or fragment; state
 and message URLs may include a path. No redirects/retries/authentication are added. Each exchange

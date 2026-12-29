@@ -35,12 +35,10 @@ pub async fn verify_delivery(
     )
     let name = case_name(m, seen, base)
     let states = provider_states(m, base)
-    let context = Map([])
-    for state in states {
-      let (_, params) = state_info(state)
-      merge_context(context, params.stringify(), base + "/providerStates")
+    let g : Generation = {
+      ..stream,
+      state: with_state_params(states, Map([])),
     }
-    let g : Generation = { ..stream, state: context, }
     let body = m.copy()
     body.remove("description")
     body.remove("providerStates")

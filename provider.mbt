@@ -104,6 +104,27 @@ fn merge_context(
 }
 
 ///|
+/// Generators read what the state hook returned, then the parameters recorded
+/// in the contract. A later state overrides an earlier one.
+fn with_state_params(
+  states : Array[Json],
+  returned : Map[String, Json],
+) -> Map[String, Json] {
+  let values : Map[String, Json] = Map([])
+  for state in states {
+    if state_info(state).1 is Object(params) {
+      for k, v in params {
+        values[k] = v
+      }
+    }
+  }
+  for k, v in returned {
+    values[k] = v
+  }
+  values
+}
+
+///|
 /// Validate the batch before calling hooks. Setup returns an object or empty text.
 /// Cleanup receives the original parameters, including for partially failed setup.
 pub async fn verify_provider(
@@ -171,7 +192,10 @@ pub async fn verify_provider(
             merge_context(context, raw, base + "/providerStates/\{j}")
           }
         }
-        let current : Generation = { ..stream, state: context, }
+        let current : Generation = {
+          ..stream,
+          state: with_state_params(states, context),
+        }
         let request = current.generate(Request, req_text)
         diffs = send(prepare_exchange(request, res_text))
       } catch {

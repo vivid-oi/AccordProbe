@@ -63,7 +63,11 @@ pub async fn verify_messages(
       guard generation is Some(g) else {
         raise Invalid(base + "/generators: supply a generation stream")
       }
-      parse_json(g.generate(Message, Json(m).stringify()))
+      let current : Generation = {
+        ..g,
+        state: with_state_params(states, g.state),
+      }
+      parse_json(current.generate(Message, Json(m).stringify()))
     } else {
       Json(m)
     }
