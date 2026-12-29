@@ -149,21 +149,15 @@ pub fn compile(source : String) -> Contract raise ContractError {
       ["description", "request", "response", "providerStates"],
       base,
     )
-    let name = required_string(i, "description", base)
-    if name.is_empty() || seen.contains(name) {
-      raise Invalid(
-        base +
-        "/description: expected a nonempty, unique interaction description",
-      )
-    }
-    seen[name] = true
+    ignore(case_name(i, seen, base))
     requests.push(compile_request(req(i, "request", base), base + "/request"))
     let response_path = base + "/response"
     let response = object(
       req(i, "response", base),
-      ["status", "body", "headers", "matchingRules"],
+      ["status", "body", "headers", "matchingRules", "generators"],
       response_path,
     )
+    ignore(fields_of(response, "generators", response_path))
     let status = req(response, "status", response_path)
     guard status is Number(n, ..) &&
       !is_decimal(status) &&

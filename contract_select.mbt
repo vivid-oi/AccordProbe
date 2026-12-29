@@ -1,5 +1,6 @@
 ///|
 /// Select exact interaction descriptions while retaining the original order.
+/// A description shared by several provider states selects all of them.
 /// Empty, duplicated and unknown selections are rejected before execution.
 pub fn Contract::select(
   self : Contract,

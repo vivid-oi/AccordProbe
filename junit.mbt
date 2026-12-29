@@ -59,24 +59,52 @@ pub fn Session::junit(self : Session) -> String raise ContractError {
 }
 
 ///|
+/// Tell interactions that share a description apart by their state names, then
+/// by an ordinal where only the state parameters differ.
+fn case_labels(reports : Array[Json]) -> Array[String] {
+  let shared : Map[String, Int32] = Map([])
+  let cases = reports.map(report => {
+    guard report
+      is { "description": String(name), "provider_states": Array(states), .. } else {
+      abort("invalid internal report")
+    }
+    shared[name] = shared.get(name).unwrap_or(0) + 1
+    (name, states.map(scalar_text))
+  })
+  let used : Map[String, Int32] = Map([])
+  cases.map(item => {
+    let (name, states) = item
+    let label = if shared[name] == 1 {
+      name
+    } else if states.is_empty() {
+      name + " (no provider state)"
+    } else {
+      name + " (given " + states.join(", ") + ")"
+    }
+    let count = used.get(label).unwrap_or(0) + 1
+    used[label] = count
+    if count == 1 {
+      label
+    } else {
+      label + " #\{count}"
+    }
+  })
+}
+
+///|
 fn render_suite(suite : String, reports : Array[Json]) -> String {
   let mut failures = 0
   let mut errors = 0
   let cases = StringBuilder()
-  for report in reports {
-    guard report
-      is {
-        "description": String(description),
-        "errors": Array(issues),
-        "mismatches": Array(diffs),
-        ..
-      } else {
+  let labels = case_labels(reports)
+  for index, report in reports {
+    guard report is { "errors": Array(issues), "mismatches": Array(diffs), .. } else {
       abort("invalid internal report")
     }
     cases.write_string("    <testcase classname=\"")
     write_xml_name(cases, suite)
     cases.write_string("\" name=\"")
-    write_xml_name(cases, description)
+    write_xml_name(cases, labels[index])
     if issues.is_empty() && diffs.is_empty() {
       cases.write_string("\"/>\n")
       continue

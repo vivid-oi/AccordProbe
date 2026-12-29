@@ -33,11 +33,7 @@ pub async fn verify_delivery(
       ],
       base,
     )
-    let name = required_string(m, "description", base)
-    guard !name.is_empty() && !seen.contains(name) else {
-      raise Invalid(base + "/description: expected unique description")
-    }
-    seen[name] = true
+    let name = case_name(m, seen, base)
     let states = provider_states(m, base)
     let context = Map([])
     for state in states {
@@ -53,11 +49,11 @@ pub async fn verify_delivery(
       Invalid(reason) => raise Invalid(base + reason)
     }
     let post : Json = { "description": name, "providerStates": Json(states) }
-    plans.push((base, name, expected, post))
+    plans.push((base, name, states, expected, post))
   }
   let cases : Array[Json] = []
   let mut code = 0
-  for (base, name, expected, post) in plans {
+  for (base, name, states, expected, post) in plans {
     let errors = []
     let mut diffs : Array[Mismatch] = []
     try {
@@ -99,6 +95,7 @@ pub async fn verify_delivery(
     }
     cases.push({
       "description": name,
+      "provider_states": state_names(states),
       "mismatches": Json(diffs),
       "errors": Json(errors),
     })

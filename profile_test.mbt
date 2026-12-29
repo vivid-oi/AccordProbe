@@ -46,7 +46,7 @@ test "unsupported semantics reject the complete contract and permit recovery" {
       ("type", "regex"),
       ("$.id", "$.**"),
       ("\"path\":", "\"query\":\"x=1\",\"path\":"),
-      ("\"status\":200", "\"status\":200,\"generators\":{}"),
+      ("\"status\":200", "\"status\":200,\"generators\":[]"),
       ("\"status\":200", "\"status\":200.0"),
     ] {
     assert_true(

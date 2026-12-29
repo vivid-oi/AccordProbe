@@ -103,6 +103,7 @@ pub fn Session::action(self : Session) -> Action {
 fn Session::finish(self : Session) -> Unit {
   self.reports.push({
     "description": self.item()["description"],
+    "provider_states": state_names(self.states()),
     "mismatches": Json(self.mismatches),
     "errors": Json(self.errors),
   })
@@ -111,6 +112,7 @@ fn Session::finish(self : Session) -> Unit {
     while self.index < self.contract.count() {
       self.reports.push({
         "description": self.item()["description"],
+        "provider_states": state_names(self.states()),
         "mismatches": [],
         "errors": ["skipped because prior cleanup failed"],
       })

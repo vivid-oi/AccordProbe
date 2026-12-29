@@ -154,6 +154,9 @@ fn compare_parts(
   }
   let a = object(actual, allowed, "/actual")
   allowed.push("matchingRules")
+  if kind is ResponsePart {
+    allowed.push("generators")
+  }
   let e = object(expected, allowed, "/expected")
   let cats = match kind {
     Request => ["body", "header", "query", "path"]

@@ -71,3 +71,56 @@ async test "bad first middle or last exchange blocks all sends and identifies th
     assert_eq(sent, 0)
   }
 }
+
+///|
+async test "interactions sharing a description run under their own states" {
+  let source =
+    #|{"consumer":{"name":"c"},"provider":{"name":"p"},"metadata":{"pactSpecification":{"version":"3.0.0"}},"interactions":[{"description":"get user","providerStates":[{"name":"exists"}],"request":{"method":"GET","path":"/1"},"response":{"status":200,"generators":{"body":{}}}},{"description":"get user","providerStates":[{"name":"missing"}],"request":{"method":"GET","path":"/2"},"response":{"status":404}}]}
+  let log = []
+  let result = @accordprobe.verify_provider(
+    source,
+    plan => {
+      log.push(plan.target)
+      plan.check(200, Map([]), b"")
+    },
+    hook=(name, _, setup) => {
+      if setup {
+        log.push(name)
+      }
+      ""
+    },
+  )
+  assert_eq(log, ["exists", "/1", "missing", "/2"])
+  assert_eq(result.code, 1)
+  assert_true(
+    result.report()
+    is {
+      "interactions": [
+        { "provider_states": ["exists"], "mismatches": [], .. },
+        { "provider_states": ["missing"], "mismatches": [_], .. },
+      ],
+      ..
+    },
+  )
+  assert_true(result.junit().contains("name=\"get user (given missing)\">"))
+  let repeated = source.replace_all(old="missing", new="exists")
+  let mut sent = false
+  try
+    ignore(
+      @accordprobe.verify_provider(
+        repeated,
+        _ => {
+          sent = true
+          []
+        },
+        hook=(_, _, _) => "",
+      ),
+    )
+  catch {
+    @accordprobe.Invalid(reason) =>
+      assert_true(reason.contains("/interactions/1/description"))
+  } noraise {
+    _ => fail("repeated interaction accepted")
+  }
+  assert_false(sent)
+}

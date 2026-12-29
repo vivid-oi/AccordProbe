@@ -201,9 +201,12 @@ fn build_exchange(
   let expected = parse_json(response)
   let res = object(
     expected,
-    ["status", "headers", "body", "matchingRules"],
+    ["status", "headers", "body", "matchingRules", "generators"],
     "/response",
   )
+  // Response generators serve the consumer's mock server. Like the official
+  // verifier, compare the provider with the recorded example instead.
+  ignore(fields_of(res, "generators", "/response"))
   let status = req(res, "status", "/response")
   guard status is Number(n, ..) &&
     !is_decimal(status) &&
@@ -216,6 +219,7 @@ fn build_exchange(
   }
   let sample = res.copy()
   sample.remove("matchingRules")
+  sample.remove("generators")
   ignore(compare_parts(ResponsePart, expected, Json(sample)))
   { verb, target, headers, payload, expected, }
 }

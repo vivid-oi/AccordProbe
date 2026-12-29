@@ -36,6 +36,33 @@ fn suite_name(root : Map[String, Json]) -> String raise ContractError {
 }
 
 ///|
+/// Pact identifies an interaction by its description together with its provider
+/// states, so one description may cover several states.
+fn case_name(
+  fields : Map[String, Json],
+  seen : Map[String, Bool],
+  base : String,
+) -> String raise ContractError {
+  let name = required_string(fields, "description", base)
+  guard !name.is_empty() else {
+    raise Invalid(base + "/description: expected nonempty text")
+  }
+  let states = fields.get("providerStates").unwrap_or([])
+  let key = Json([Json(name), states]).stringify()
+  guard !seen.contains(key) else {
+    raise Invalid(base + "/description: repeated with the same provider states")
+  }
+  seen[key] = true
+  name
+}
+
+///|
+/// Reports name the states only. Parameters may hold provider data.
+fn state_names(states : Array[Json]) -> Json {
+  Json(states.map(state => state_info(state).0))
+}
+
+///|
 fn provider_states(
   m : Map[String, Json],
   base : String,
@@ -107,11 +134,7 @@ pub async fn verify_provider(
       ["description", "providerStates", "request", "response"],
       base,
     )
-    let name = required_string(m, "description", base)
-    guard !name.is_empty() && !seen.contains(name) else {
-      raise Invalid(base + "/description: expected unique name")
-    }
-    seen[name] = true
+    let name = case_name(m, seen, base)
     let states = provider_states(m, base)
     if !states.is_empty() && hook is None {
       raise Invalid(base + "/providerStates: hook required")
@@ -175,6 +198,7 @@ pub async fn verify_provider(
     }
     cases.push({
       "description": name,
+      "provider_states": state_names(states),
       "mismatches": Json(diffs),
       "errors": Json(errors),
     })
