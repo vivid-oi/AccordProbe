@@ -99,11 +99,59 @@ fn header_matches(
 }
 
 ///|
-fn header_values(
-  key : String,
-  raw : Array[String],
-  at : String,
-) -> Array[String] raise ContractError {
+/// Split any other header at commas outside quoted text. Empty items and the
+/// whitespace around items carry no meaning in a header list.
+fn loose_items(raw : Array[String]) -> Array[String] {
+  let items = []
+  for text in raw {
+    let buf = StringBuilder()
+    let mut quoted = false
+    let mut escape = false
+    let push = fn() {
+      let item = buf.to_string().trim().to_owned()
+      if !item.is_empty() {
+        items.push(item)
+      }
+      buf.reset()
+    }
+    for c in text {
+      if escape {
+        escape = false
+      } else if quoted && c == '\\' {
+        escape = true
+      } else if c == '"' {
+        quoted = !quoted
+      } else if c == ',' && !quoted {
+        push()
+        continue
+      }
+      buf.write_char(c)
+    }
+    push()
+  }
+  items
+}
+
+///|
+/// Dates and cookies contain commas that do not separate items. Known list
+/// headers have their own delimiter rules in header_values.
+fn loose_list(key : String) -> Bool {
+  match key {
+    "date"
+    | "server"
+    | "set-cookie"
+    | "expires"
+    | "last-modified"
+    | "retry-after"
+    | "if-modified-since"
+    | "if-unmodified-since"
+    | "content-type" => false
+    _ => !list_header(key)
+  }
+}
+
+///|
+fn list_header(key : String) -> Bool {
   match key {
     "accept"
     | "accept-encoding"
@@ -122,17 +170,44 @@ fn header_values(
     | "if-none-match"
     | "access-control-allow-headers"
     | "access-control-allow-methods"
-    | "access-control-expose-headers" => {
-      let result = []
-      for s in raw {
-        for item in split_field(s, ',', key, at) {
-          result.push(item)
-        }
-      }
-      result
-    }
-    _ => raw.map(s => s.trim().to_owned())
+    | "access-control-expose-headers"
+    | "access-control-request-headers" => true
+    _ => false
   }
+}
+
+///|
+/// The official verifier applies a rule to each item of these headers. Rules
+/// on any other header see its whole text.
+fn item_rules(key : String) -> Bool {
+  match key {
+    "connection"
+    | "transfer-encoding"
+    | "content-encoding"
+    | "content-language"
+    | "accept-charset"
+    | "link"
+    | "via" => false
+    _ => list_header(key)
+  }
+}
+
+///|
+fn header_values(
+  key : String,
+  raw : Array[String],
+  at : String,
+) -> Array[String] raise ContractError {
+  if !list_header(key) {
+    return raw.map(s => s.trim().to_owned())
+  }
+  let result = []
+  for s in raw {
+    for item in split_field(s, ',', key, at) {
+      result.push(item)
+    }
+  }
+  result
 }
 
 ///|
@@ -146,6 +221,12 @@ fn compare_values(
   out : Array[Mismatch],
 ) -> Unit raise ContractError {
   let header = category == "header"
+  if header &&
+    groups.is_empty() &&
+    loose_list(key) &&
+    loose_items(expected) == loose_items(actual) {
+    return
+  }
   let left = if header { header_values(key, expected, at) } else { expected }
   let right = if header { header_values(key, actual, at) } else { actual }
   let list = groups.any(g => {
@@ -165,7 +246,22 @@ fn compare_values(
     return
   }
   if header && !groups.is_empty() {
-    compare(Json(left.join(", ")), Json(right.join(", ")), at, groups, out)
+    if item_rules(key) {
+      let fixed = groups.any(g => g.rules.any(r => r is Equal))
+      if right.is_empty() || (fixed && left.length() != right.length()) {
+        out.push({ path: at, reason: "value count differs", })
+      }
+      let first = left.get(0).unwrap_or("")
+      for i, text in right {
+        let example = left.get(i).unwrap_or(first)
+        compare(Json(example), Json(text), "\{at}/\{i}", groups, out)
+      }
+    } else {
+      let whole = fn(raw : Array[String]) {
+        Json(raw.map(s => s.trim().to_owned()).join(", "))
+      }
+      compare(whole(expected), whole(actual), at, groups, out)
+    }
     return
   }
   if left.length() != right.length() {
