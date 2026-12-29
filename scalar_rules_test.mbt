@@ -58,7 +58,7 @@ test "numeric rules distinguish token kind from mathematical value and strings" 
 }
 
 ///|
-test "regex searches, honors anchors and treats dot as excluding line feed" {
+test "regex covers the whole scalar and treats dot as excluding line feed" {
   let plan = response_contract({
     "body": { "sku": "ORD-123", "label": "ready", "pair": "axz" },
     "matchingRules": {
@@ -73,18 +73,103 @@ test "regex searches, honors anchors and treats dot as excluding line feed" {
   })
   assert_eq(
     plan.match_response(
-      0, 200, "", "{\"sku\":\"ORD-456\",\"label\":\"already done\",\"pair\":\"a茶z\"}",
+      0, 200, "", "{\"sku\":\"ORD-456\",\"label\":\"paid\",\"pair\":\"a茶z\"}",
     ),
     [],
   )
   assert_eq(
     plan
     .match_response(
-      0, 200, "", "{\"sku\":\"xORD-456\",\"label\":true,\"pair\":\"a\\nz\"}",
+      0, 200, "", "{\"sku\":\"xORD-456\",\"label\":\"unpaid\",\"pair\":\"a\\nz\"}",
     )
     .map(m => m.path),
     ["/body/label", "/body/pair", "/body/sku"],
   )
+}
+
+///|
+test "a partial regex match is a mismatch in bodies and headers" {
+  for
+    (pattern, yes, no) in [
+      ("paid|open", ["paid", "open"], ["unpaid", "opened", "paid\n"]),
+      ("a|ab", ["a", "ab"], ["abb", "b"]),
+      ("\\d+|\\d+[.]\\d+", ["12", "1.5"], ["1.", "x1", "1.5x"]),
+      ("a*?", ["", "aaa"], ["ab"]),
+      ("(?i)ok|okay", ["OK", "OKAY"], ["okays"]),
+      ("(?m)^a$", ["a"], ["a\nb"]),
+    ] {
+    let rule : Json = { "matchers": [{ "match": "regex", "regex": pattern }] }
+    let body : Json = {
+      "body": yes[0],
+      "matchingRules": { "body": { "$": rule } },
+    }
+    let header : Json = {
+      "headers": { "x-id": yes[0] },
+      "matchingRules": { "header": { "x-id": rule } },
+    }
+    let check = (value : String) => {
+      let part : Json = { "body": value, "headers": { "X-Id": value } }
+      (
+        @accordprobe.match_part(
+          ResponsePart,
+          body.stringify(),
+          part.stringify(),
+        ).is_empty(),
+        @accordprobe.match_part(
+          ResponsePart,
+          header.stringify(),
+          part.stringify(),
+        ).is_empty(),
+      )
+    }
+    for value in yes {
+      assert_eq(check(value), (true, true), msg=pattern + " on " + value)
+    }
+    for value in no {
+      // Surrounding whitespace is not part of a header value.
+      let trimmed = value.trim().to_owned()
+      assert_eq(
+        check(value),
+        (false, yes.contains(trimmed)),
+        msg=pattern + " on " + value,
+      )
+    }
+  }
+}
+
+///|
+test "regex repeats groups that contain alternatives and optional parts" {
+  for
+    (pattern, yes, no) in [
+      ("^\\d+(\\.\\d{1,2})?$", ["100", "100.01", "1.5"], ["1.", "1.555"]),
+      ("x(a|b)+", ["xa", "xabab"], ["x", "xabc"]),
+      ("(Mon|Tue)(, (Mon|Tue))?", ["Mon", "Mon, Tue"], ["Mon, "]),
+      ("(\\+\\d{1,2} )?\\d{3}", ["123", "+86 123"], ["+123"]),
+      ("((a|b)-){2}c", ["a-b-c"], ["a-c", "a-b-a-c"]),
+      ("a(b|c)?d?", ["a", "ad", "acd"], ["abcd"]),
+      (
+        "(25[0-5]|1?\\d?\\d)(\\.(25[0-5]|1?\\d?\\d)){3}",
+        ["192.168.1.1"],
+        ["192.168.1", "192.168.1.1.1"],
+      ),
+      ("(\\w+)( \\1)?", ["ab", "ab ab"], ["ab cd"]),
+    ] {
+    let plan = response_contract({
+      "body": yes[0],
+      "matchingRules": {
+        "body": {
+          "$": { "matchers": [{ "match": "regex", "regex": pattern }] },
+        },
+      },
+    })
+    for text in yes + no {
+      assert_eq(
+        plan.match_response(0, 200, "", Json(text).stringify()).is_empty(),
+        yes.contains(text),
+        msg=pattern + " on " + text,
+      )
+    }
+  }
 }
 
 ///|
@@ -118,13 +203,13 @@ test "regex compilation rejects malformed and unsupported forms" {
 test "assertions, flags and capture references constrain provider strings" {
   for
     (pattern, yes, no) in [
-      ("^(?=ab)a", "ab", "ac"),
-      ("^(?!bad).", "ok", "bad"),
-      ("(?<=a)b", "ab", "bb"),
-      ("(?<!x)b", "ab", "xb"),
+      ("^(?=ab)a.", "ab", "ac"),
+      ("^(?!bad).+", "ok", "bad"),
+      (".(?<=a)b", "ab", "bb"),
+      (".(?<!x)b", "ab", "xb"),
       ("^([a-z]+)-\\1$", "xy-xy", "xy-xx"),
       ("(?s)^a.b$", "a\nb", "ab"),
-      ("(?m)^b$", "a\nb", "ab"),
+      ("(?m)a$\\n^b", "a\nb", "ab"),
     ] {
     let example : Json = {
       "body": yes,

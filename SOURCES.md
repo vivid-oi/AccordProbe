@@ -56,7 +56,7 @@
   (Apache-2.0) supplies namespace events. MoonBit core random supplies ChaCha8.
   Generator behavior references [Pact models](https://github.com/pact-foundation/pact-reference/tree/master/rust/pact_models/src/generators)
   (MIT). No reference implementation code was imported.
-- [moonregex](https://github.com/moonbitstack/moonregex) and moonucd 0.2.2 (Apache-2.0) provide Unicode rule matching with a one-million step limit. Core regex still checks generator samples and structural budgets.
+- [moonregex](https://github.com/moonbitstack/moonregex) 0.4.0 and moonucd 0.4.0 (Apache-2.0) provide Unicode rule matching with a one-million step limit. Core regex still checks generator samples and structural budgets.
 - Binary envelopes use MoonBit core encoding/base64 and utf8 (Apache-2.0).
   [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) describes canonical
   Base64. Calendar and signature tests use synthetic byte prefixes and dates.

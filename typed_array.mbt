@@ -41,18 +41,13 @@ fn test_rule(
         (Object(_), Object(_)) | (Array(_), Array(_)) => ()
         _ => if expected != actual { return Some("value differs") }
       }
-    RegexText(regex, whole) => {
+    RegexText(regex) => {
       let text = scalar_text(actual)
       if text.length() > 65536 {
         raise Invalid(path + ": regex input exceeds 65536 code units")
       }
-      let matched = try {
-        if whole {
-          regex.full(text, limit=1000000)
-        } else {
-          regex.search(text, limit=1000000)
-        }
-      } catch {
+      // Pact accepts a value only when the pattern covers all of it.
+      let matched = regex.full(text, limit=1000000) catch {
         _ =>
           raise Invalid(path + ": regex execution refused or exceeded budget")
       }

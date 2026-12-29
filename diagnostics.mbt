@@ -4,7 +4,7 @@ fn rule_kind(rule : BodyRule) -> String {
     Like(_, _) => "type"
     MapValues => "values"
     Equal => "equality"
-    RegexText(_, _) => "regex"
+    RegexText(_) => "regex"
     Calendar(_) => "calendar"
     Includes(_) => "include"
     Content(_) => "contentType"

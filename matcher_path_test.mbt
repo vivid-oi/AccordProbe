@@ -56,3 +56,31 @@ test "malformed ambiguous composite and absent matcher targets reject whole plan
   }
   assert_eq(@accordprobe.compile(fixture()).count(), 1)
 }
+
+///|
+test "a field path never relaxes the elements of an array root" {
+  for
+    (path, passes) in [
+      ("$.price", false),
+      ("$[0].price", true),
+      ("$[*].price", true),
+    ] {
+    let rules : Json = Json(
+      Map([(path, Json({ "matchers": [{ "match": "type" }] }))]),
+    )
+    let plan = response_contract({
+      "body": [{ "price": 500 }],
+      "matchingRules": { "body": rules },
+    })
+    assert_eq(
+      plan.match_response(0, 200, "", "[{\"price\":500}]"),
+      [],
+      msg=path,
+    )
+    assert_eq(
+      plan.match_response(0, 200, "", "[{\"price\":7}]").is_empty(),
+      passes,
+      msg=path,
+    )
+  }
+}

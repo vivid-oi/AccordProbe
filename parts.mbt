@@ -278,12 +278,7 @@ fn compare_parts(
     match_xml(s, t, body_rules, kind is Request, out)
     return out
   }
-  let groups = compile_matchers(
-    body,
-    body_rules,
-    "/matchingRules/body",
-    whole=media.has_prefix("text/plain"),
-  )
+  let groups = compile_matchers(body, body_rules, "/matchingRules/body")
   if a.get(key) is Some(value) {
     compare(body, value, path, groups, out, strict=kind is Request)
   } else if !(body is (Null | String(""))) || !groups.is_empty() {

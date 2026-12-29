@@ -24,7 +24,9 @@ test "multipart checks matching rules and rejects truncation without poisoning r
     "body": body,
     "matchingRules": {
       "body": {
-        "$.tag[0].value": { "matchers": [{ "match": "regex", "regex": "^t" }] },
+        "$.tag[0].value": {
+          "matchers": [{ "match": "regex", "regex": "^t.*" }],
+        },
       },
     },
   }

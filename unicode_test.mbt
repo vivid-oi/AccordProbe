@@ -7,7 +7,7 @@ test "Unicode rules match scalar classes, boundaries and property complements" {
       ("^\\p{L}+$", "語Ж", "語1"),
       ("^[\\p{L}\\d]+$", "茶３", "!"),
       ("^\\P{L}+$", "42", "茶"),
-      ("\\b茶\\b", "喝 茶!", "茶杯"),
+      (".*\\b茶\\b.*", "喝 茶!", "茶杯"),
       ("^\\s+$", "\u3000", "a"),
       ("^.$", "😀", "😀😀"),
     ] {

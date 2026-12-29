@@ -126,7 +126,7 @@ priv enum BodyRule {
   MapValues
   Like(Int32?, Int32?)
   Equal
-  RegexText(@moonregex.Pattern, Bool)
+  RegexText(@moonregex.Pattern)
   Calendar(Array[CalendarToken])
   Content(String)
   Includes(String)
@@ -163,7 +163,6 @@ fn compile_group(
   steps : Array[Step],
   raw : Json,
   at : String,
-  whole~ : Bool = false,
 ) -> Group raise ContractError {
   let g = object(raw, ["combine", "matchers"], at)
   let any = match g.get("combine") {
@@ -199,7 +198,7 @@ fn compile_group(
       "regex" => {
         ignore(object(item, ["match", "regex"], p))
         let pattern = required_string(fields, "regex", p)
-        rules.push(RegexText(unicode_pattern(pattern, p + "/regex"), whole))
+        rules.push(RegexText(unicode_pattern(pattern, p + "/regex")))
       }
       "date" | "time" | "datetime" | "timestamp" => {
         ignore(object(item, ["match", "format"], p))
@@ -249,7 +248,6 @@ fn compile_matchers(
   body : Json,
   matchers : Map[String, Json],
   base : String,
-  whole~ : Bool = false,
 ) -> Array[Group] raise ContractError {
   guard matchers.length() <= 256 else {
     raise Invalid(base + ": expected at most 256 matching rules")
@@ -258,8 +256,11 @@ fn compile_matchers(
   for path, rule in matchers {
     let at = base + "/" + pointer(path)
     let steps = parse_path(path, at)
+    // A field path selects nothing in an array root. Like the official
+    // verifier, leave the elements to literal comparison.
     if body is Array(_) && steps.get(0) is Some(Field(_)) {
-      steps.insert(0, AnyIndex)
+      ignore(compile_group(steps, rule, at))
+      continue
     }
     let examples = targets(body, steps)
     guard !examples.is_empty() else {
@@ -268,7 +269,7 @@ fn compile_matchers(
     if groups.any(g => g.steps == steps) {
       raise Invalid(at + ": duplicate matcher target")
     }
-    let group = compile_group(steps, rule, at, whole~)
+    let group = compile_group(steps, rule, at)
     for i, r in group.rules {
       if r is Like(lo, hi) &&
         (lo != None || hi != None) &&
