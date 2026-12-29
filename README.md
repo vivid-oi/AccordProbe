@@ -19,7 +19,7 @@ this project explores an independently usable portable MoonBit core.
 
 All 226 request, response and message cases in the pinned Pact V3 suite return
 the expected verdict, as listed in the [matrix](docs/matrix.md). CI also compares
-120 generated HTTP interactions and 16 contract shapes written by other tools with
+120 generated HTTP interactions and 29 contract shapes written by other tools with
 the official Pact Verifier. Limits for each area are described below. Unsupported input is rejected with an error.
 
 Out of scope: Pact V4, Pact Broker and plugins. Equivalence with the reference
@@ -32,8 +32,8 @@ longer-term direction and its acceptance criteria.
 
 ## Install
 
-Run `moon add vivid-oi/accordprobe@0.1.4` in a consumer module and import
-`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.4 source checkout.
+Run `moon add vivid-oi/accordprobe@0.1.5` in a consumer module and import
+`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.5 source checkout.
 
 Use the compiler and matching core version in .github/workflows/verify.yml.
 

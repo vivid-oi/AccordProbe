@@ -22,7 +22,7 @@ relative and IANA clocks, repeated HTTP fields and binary signatures.
 The 226 fragment cases are supplemented by focused tests for these features.
 The charset parameter-name regression now requires matching verdicts.
 Extended CLI modes replay HTTP and asynchronous messages. The differential
-suite includes 120 additional generated interactions and 16 contract shapes
+suite includes 120 additional generated interactions and 29 contract shapes
 written by other tools.
 
 | Additional coverage | Reproducible checks | Limits |
@@ -31,6 +31,7 @@ written by other tools.
 | URL-encoded forms | form_body_test.mbt, examples/interoperability | Decoded fields. Bytes that are not UTF-8 compare by their escapes. |
 | Exact equality, empty objects and bodies | precise_body_test.mbt, response_body_test.mbt, examples/interoperability | Requests stay closed for an empty object example. |
 | Broker fields, V3 format keys, encoded paths, textual media | written_contract_test.mbt, examples/interoperability | Other unknown fields are rejected. |
+| Numbers in headers, queries and XML, undeclared bodies, state parameters | text_values_test.mbt, xml_list_test.mbt, undeclared_body_test.mbt, http/state_params_test.mbt, examples/interoperability | Integer text is unsigned. A key that no hook or state supplies is an error. |
 | Mixed XML, #text and attribute OR | xml_mixed_test.mbt | DTD rejected. Direct text trimmed per node. |
 | Relative weekdays, month labels, meridiem | civil_test.mbt | English, millisecond source precision. |
 | Reference CLI | examples/interoperability, cmd/probe/reference_wbtest.mbt | Explicit Node dependency, HTTP and asynchronous provider loopback. No implicit fallback. |

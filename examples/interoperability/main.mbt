@@ -510,10 +510,14 @@ async fn main {
             200,
             "ok",
             extra_headers=Map([
-              (@wire.CaseInsensitiveString("content-type"), "application/json"),
+              (
+                @wire.CaseInsensitiveString("content-type"),
+                "application/json; charset=utf-8",
+              ),
+              // {"topic":"orders"}
               (
                 @wire.CaseInsensitiveString("pact-message-metadata"),
-                "eyJ0b3BpYyI6Im9yZGVycyIsImNvbnRlbnRUeXBlIjoiYXBwbGljYXRpb24vanNvbiJ9",
+                "eyJ0b3BpYyI6Im9yZGVycyJ9",
               ),
             ]),
           )
@@ -524,6 +528,12 @@ async fn main {
               "{\"id\":42,\"state\":\"paid\"}"
             },
           )
+          connection.end_response()
+          return
+        }
+        if request.path == state_path {
+          ignore(body.read_all())
+          connection.send_response(200, "ok")
           connection.end_response()
           return
         }
@@ -613,6 +623,21 @@ async fn main {
       "teardown",
     ])
     println("reference messages: verified 0/1/0")
+    let delivered = @shell.Cmd(moon, [
+      "run",
+      "--target",
+      "wasm",
+      "cmd/probe",
+      "--",
+      "--messages",
+      message,
+      origin + "/",
+    ]).output()
+    guard delivered.exit_code() == 0 else {
+      fail("message with a charset: " + delivered.stderr() + delivered.stdout())
+    }
+    assert_eq(deliveries, 4)
+    println("message with a charset: agreed")
     assert_eq(unexpected, 0)
     println(
       "Pact JS generated a V3 contract that passed with the MoonBit provider and detected a changed state.",

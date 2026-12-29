@@ -4,6 +4,8 @@ priv struct Written {
   ok : Bool
   path : String
   target : String
+  generators : Json
+  states : Json
   response : String
   media : String
   header : (String, String)?
@@ -18,10 +20,12 @@ fn written(
   body : String,
   path~ : String = "",
   target~ : String = "",
+  generators~ : Json = {},
+  states~ : Json = [],
   media~ : String = "application/json",
   header? : (String, String),
 ) -> Written {
-  { name, ok, path, target, response, media, header, body, }
+  { name, ok, path, target, generators, states, response, media, header, body, }
 }
 
 ///|
@@ -43,6 +47,24 @@ fn written_examples() -> Array[Written] {
     #|{"status":200,"headers":{"Content-Type":"application/yaml"},"body":"id: 1\n"}
   let note =
     #|{"status":200,"body":{"id":1}}
+  let count =
+    #|{"status":200,"headers":{"X-Total":"12"},"matchingRules":{"header":{"X-Total":{"matchers":[{"match":"integer"}]}}}}
+  let shelf =
+    #|{"status":200,"headers":{"Content-Type":"application/xml"},"body":"<shelf id='1'><price>9.50</price></shelf>","matchingRules":{"body":{"$.shelf['@id']":{"matchers":[{"match":"integer"}]},"$.shelf.price.#text":{"matchers":[{"match":"decimal"}]}}}}
+  let books =
+    #|{"status":200,"headers":{"Content-Type":"application/xml"},"body":"<shelf><book><title>A</title></book><book><title>A</title></book></shelf>","matchingRules":{"body":{"$.shelf.book":{"matchers":[{"match":"type"}]}}}}
+  let plain =
+    #|{"status":200,"body":"OK"}
+  let markup =
+    #|{"status":200,"body":"<shelf><id>1</id></shelf>"}
+  let any_text =
+    #|{"status":200,"headers":{"Content-Type":"text/plain"},"body":"OK","matchingRules":{"body":{"$":{"matchers":[{"match":"type"}]}}}}
+  let loan : Json = {
+    "path": {
+      "type": "ProviderState",
+      "expression": "/written/loans/\u0024{id}",
+    },
+  }
   let path = "/written/été 1"
   let target = "/written/%C3%A9t%C3%A9%201"
   let other = "/written/été 2"
@@ -93,8 +115,100 @@ fn written_examples() -> Array[Written] {
       path=other,
       target=other_target,
     ),
+    written(
+      "integer rule on a header",
+      true,
+      count,
+      "",
+      header=("X-Total", "7"),
+    ),
+    written(
+      "integer rule on a header rejects a decimal",
+      false,
+      count,
+      "",
+      header=("X-Total", "7.5"),
+    ),
+    written(
+      "number rules in XML",
+      true,
+      shelf,
+      "<shelf id='22'><price>3</price></shelf>",
+      media="application/xml",
+    ),
+    written(
+      "number rules in XML reject words",
+      false,
+      shelf,
+      "<shelf id='x'><price>3</price></shelf>",
+      media="application/xml",
+    ),
+    written(
+      "shorter XML list",
+      true,
+      books,
+      "<shelf><book><title>B</title></book></shelf>",
+      media="application/xml",
+    ),
+    written(
+      "XML list item without a child",
+      false,
+      books,
+      "<shelf><book><title>B</title></book><book><title>C</title></book><book/></shelf>",
+      media="application/xml",
+    ),
+    written("undeclared text", true, plain, "OK", media="text/plain"),
+    written(
+      "undeclared text in another type",
+      false,
+      plain,
+      "OK",
+      media="text/html",
+    ),
+    written(
+      "undeclared XML",
+      true,
+      markup,
+      "<shelf>\n  <id>1</id>\n</shelf>",
+      media="text/xml",
+    ),
+    written(
+      "undeclared JSON sent as text",
+      false,
+      note,
+      "{\"id\":1}",
+      media="text/plain",
+    ),
+    written("text rule needs a body", false, any_text, "", media="text/plain"),
+    written(
+      "state parameters fill the request",
+      true,
+      note,
+      "{\"id\":1}",
+      path="/written/loans/1",
+      target="/written/loans/7",
+      generators=loan,
+      states=[
+        { "name": "a loan", "params": { "id": 3 } },
+        { "name": "a renewed loan", "params": { "id": 7 } },
+      ],
+    ),
+    written(
+      "state parameters with a changed body",
+      false,
+      note,
+      "{\"id\":2}",
+      path="/written/loans/1",
+      target="/written/loans/8",
+      generators=loan,
+      states=[{ "name": "a loan", "params": { "id": 8 } }],
+    ),
   ]
 }
+
+///|
+/// The hook returns nothing, so generators depend on the recorded parameters.
+let state_path = "/written/state"
 
 ///|
 /// Both verifiers read one file with the fields that a Pact Broker adds.
@@ -107,6 +221,7 @@ async fn written_batch(
   replies : Map[String, Reply],
 ) -> Unit {
   let cases = written_examples()
+  let state_url = "http://127.0.0.1:" + port + state_path
   let items : Array[Json] = []
   for i, item in cases {
     let url = if item.path.is_empty() { "/written/\{i}" } else { item.path }
@@ -120,7 +235,8 @@ async fn written_batch(
     items.push({
       "_id": "stored-\{i}",
       "description": item.name,
-      "request": { "method": "GET", "path": url },
+      "providerStates": item.states,
+      "request": { "method": "GET", "path": url, "generators": item.generators },
       "response": @json.parse(item.response),
     })
   }
@@ -142,6 +258,8 @@ async fn written_batch(
     "--http",
     path,
     "http://127.0.0.1:" + port,
+    "--state",
+    state_url,
   ]).output()
   guard ours.exit_code() == 1 &&
     @json.parse(ours.stdout()) is { "interactions": Array(rows), .. } &&
@@ -161,7 +279,7 @@ async fn written_batch(
     node,
     [
       reference_cli, "verifier", "--file", path, "--hostname", "127.0.0.1", "--port",
-      port, "--no-colour", "--json", report,
+      port, "--no-colour", "--json", report, "--state-change-url", state_url,
     ],
     env={ "PACT_DO_NOT_TRACK": "true" },
   ).output()
