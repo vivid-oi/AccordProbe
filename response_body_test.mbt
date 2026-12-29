@@ -20,19 +20,22 @@ test "an omitted body asserts status and declared headers only" {
 }
 
 ///|
-test "JSON null and empty string differ from zero response bytes" {
-  let null_body = response_contract({ "body": null })
-  assert_eq(null_body.match_response(0, 200, "", "null").length(), 0)
-  assert_eq(null_body.match_response(0, 200, "", "").map(d => d.path), ["/body"])
-  let empty_string = response_contract({ "body": "" })
-  assert_eq(empty_string.match_response(0, 200, "", "\"\"").length(), 0)
-  assert_eq(empty_string.match_response(0, 404, "", "").map(d => d.path), [
-    "/status", "/body",
-  ])
-  assert_true(
-    (Some(empty_string.match_response(0, 200, "", " ")) catch { _ => None })
-    is None,
-  )
+test "a null or empty example expects a response without body bytes" {
+  for example in [Json(null), Json("")] {
+    let plan = response_contract({ "body": example })
+    assert_eq(plan.match_response(0, 200, "", ""), [])
+    for body in ["null", "\"\"", "{}", "0", " "] {
+      assert_eq(plan.match_response(0, 200, "", body).map(d => d.path), [
+        "/body",
+      ])
+    }
+    assert_eq(plan.match_response(0, 404, "", "x").map(d => d.path), [
+      "/status", "/body",
+    ])
+  }
+  let nested = response_contract({ "body": { "note": null } })
+  assert_eq(nested.match_response(0, 200, "", "{\"note\":null}"), [])
+  assert_eq(nested.match_response(0, 200, "", "").map(d => d.path), ["/body"])
 }
 
 ///|

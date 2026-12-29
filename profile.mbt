@@ -274,7 +274,11 @@ pub fn Contract::match_response(
       },
     })
   }
-  if response.get("body") is Some(expected) {
+  if expects_no_body(response) {
+    if !body.is_empty() {
+      out.push({ path: "/body", reason: "expected an empty body", })
+    }
+  } else if response.get("body") is Some(expected) {
     if body.is_empty() {
       out.push({
         path: "/body",

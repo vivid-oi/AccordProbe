@@ -6,11 +6,17 @@ pub struct Exchange {
   priv headers : Map[String, String]
   payload : Bytes?
   priv expected : Json
+  priv empty_body : Bool
 }
 
 ///|
 fn media_name(raw : String) -> String {
   raw.split(";").collect()[0].trim().to_owned().to_lower()
+}
+
+///|
+fn expects_no_body(response : Map[String, Json]) -> Bool {
+  response.get("body") is Some(Null | String(""))
 }
 
 ///|
@@ -222,14 +228,22 @@ fn build_exchange(
     n <= 599.0 else {
     raise Invalid("/response/status: expected 100..599")
   }
+  // A null or empty example expects a response without body bytes.
+  let empty_body = expects_no_body(res)
+  if empty_body {
+    res.remove("body")
+    let rs = fields_of(res, "matchingRules", "/response")
+    rs.remove("body")
+    res["matchingRules"] = Json(rs)
+  }
   if verb == "HEAD" && res.contains("body") {
     raise Invalid("/response/body: HEAD has no response body")
   }
   let sample = res.copy()
   sample.remove("matchingRules")
   sample.remove("generators")
-  ignore(compare_parts(ResponsePart, expected, Json(sample)))
-  { verb, target, headers, payload, expected, }
+  ignore(compare_parts(ResponsePart, Json(res), Json(sample)))
+  { verb, target, headers, payload, expected: Json(res), empty_body, }
 }
 
 ///|
@@ -321,7 +335,11 @@ fn Exchange::check_fields(
 
     actual["body"] = decode_payload(data, media, "/body")
   }
-  compare_parts(ResponsePart, self.expected, Json(actual))
+  let errors = compare_parts(ResponsePart, self.expected, Json(actual))
+  if self.empty_body && !data.is_empty() {
+    errors.push({ path: "/body", reason: "expected an empty body", })
+  }
+  errors
 }
 
 ///|

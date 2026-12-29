@@ -47,10 +47,10 @@ test "compiled matcher identity survives literal dotted names, pointers and shuf
 test "expanded exchange preserves absent null and numeric zero across the byte boundary" {
   for
     (declared, wire) in [
-      ("null", b"null"),
       ("0", b"0"),
       ("false", b"false"),
-      ("\"\"", b"\"\""),
+      ("[]", b"[]"),
+      ("{}", b"{}"),
     ] {
     let plan = @accordprobe.prepare_exchange(
       "{\"method\":\"GET\",\"path\":\"/\"}",
@@ -60,4 +60,28 @@ test "expanded exchange preserves absent null and numeric zero across the byte b
     assert_eq(plan.check(200, Map([]), b"")[0].path, "/body")
     assert_eq(plan.check(200, Map([]), wire), [])
   }
+  // A null or empty example is the absence of a body, for every media type.
+  for declared in ["null", "\"\""] {
+    for
+      media in [
+        "application/json", "text/plain", "application/xml", "application/pdf", "application/x-www-form-urlencoded",
+        "multipart/form-data; boundary=x",
+      ] {
+      let plan = @accordprobe.prepare_exchange(
+        "{\"method\":\"GET\",\"path\":\"/\"}",
+        "{\"status\":200,\"headers\":{\"Content-Type\":\"" +
+        media +
+        "\"},\"body\":" +
+        declared +
+        ",\"matchingRules\":{\"body\":{\"$\":{\"matchers\":[{\"match\":\"type\"}]}}}}",
+      )
+      let headers = Map([("content-type", media)])
+      assert_eq(plan.check(200, headers, b""), [])
+      assert_eq(plan.check(200, headers, b"null").map(d => d.path), ["/body"])
+    }
+  }
+  let head = @accordprobe.prepare_exchange(
+    "{\"method\":\"HEAD\",\"path\":\"/\"}", "{\"status\":200,\"body\":null}",
+  )
+  assert_eq(head.check(200, Map([]), b""), [])
 }
