@@ -378,7 +378,8 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   quotes, comments and Link URIs. Set-Cookie remains separate. Media parameters
   ignore order and charset case while retaining case-sensitive boundary values. Requests check extra fields strictly.
   XML uses expanded names, attributes
-  and ordered same-name siblings. Direct text nodes are trimmed individually then joined at `#text`. Mixed content keeps children separate from direct text. Text and attribute matchers support AND and OR. DTDs are rejected.
+  and ordered same-name siblings. A type rule on an element or its parent accepts
+  another number of items, at least one, and checks each of them. Direct text nodes are trimmed individually then joined at `#text`. Mixed content keeps children separate from direct text. Text and attribute matchers support AND and OR. DTDs are rejected.
 - `Generation::new(Provider, seed, now=utc, context=json)` creates a stream
   with a 32-byte seed. Call `stream.generate(Request, part)` to materialize
   a fresh part. Supports body paths, headers, query, path, status and message

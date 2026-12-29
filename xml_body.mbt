@@ -70,6 +70,11 @@ fn xml_root(s : String, path : String) -> Element raise ContractError {
 }
 
 ///|
+fn has_type_rule(group : Group?) -> Bool {
+  group is Some(g) && g.rules.any(r => r is Like(_, _))
+}
+
+///|
 fn xml_compare(
   e : Element,
   a : Element,
@@ -89,7 +94,7 @@ fn xml_compare(
     return
   }
   let active = best_group(groups, steps)
-  let typed = active is Some(g) && g.rules.any(r => r is Like(_, _))
+  let typed = has_type_rule(active)
   if active is Some(g) && g.steps.length() == steps.length() {
     let mut count = 0
     for children in a.children.values() {
@@ -137,7 +142,14 @@ fn xml_compare(
   for key, children in e.children {
     let found = a.children.get(key).unwrap_or([])
     let p = path + "/" + pointer(key)
-    if !typed &&
+    steps.push(Field(key))
+    // A type rule on the parent or on the elements themselves makes a list of
+    // any length above zero. Every item is compared with an example.
+    let repeated = typed || has_type_rule(best_group(groups, steps))
+    ignore(steps.pop())
+    if found.is_empty() {
+      out.push({ path: p, reason: "missing XML element", })
+    } else if !repeated &&
       (
         found.length() < children.length() ||
         (strict && found.length() > children.length())
@@ -145,7 +157,7 @@ fn xml_compare(
       out.push({ path: p, reason: "XML child count differs", })
     }
     for i, node in found {
-      if !typed && i >= children.length() {
+      if !repeated && i >= children.length() {
         break
       }
       steps.push(Field(key))
