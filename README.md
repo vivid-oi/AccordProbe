@@ -274,7 +274,9 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
   `application/json` with optional `charset=utf-8`. Header names, media type
   and charset values are case insensitive. Match the spelling of the charset parameter name exactly. The verifier accepts quoted UTF-8 and
   surrounding HTTP whitespace. An explicit charset must appear in the
-  response. A bare JSON expectation also accepts a UTF-8 parameter. Duplicate
+  response. A bare JSON expectation also accepts a UTF-8 parameter. Without a
+  declared header a JSON object, array, number or boolean still requires a JSON
+  media type if the response names one. Duplicate
   values and unsupported parameters are rejected in the contract and reported
   as mismatches in the response.
 - Omitting `response.body` makes verification status/header-only, as used by
@@ -384,6 +386,10 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   another number of items, at least one, and checks each of them. Direct text nodes are trimmed individually then joined at `#text`. Mixed content keeps children separate from direct text. Text and attribute matchers support AND and OR. DTDs are rejected.
 - A message `contentType` or `content-type` in the metadata compares like the HTTP
   header. A provider may add `; charset=utf-8` to an example without it.
+- `prepare_exchange` and `--http` read a body without a declared `Content-Type` by
+  its shape: XML, HTML, JSON or otherwise plain text. The response must have that
+  type if it names one. Undeclared text, HTML and XML requests are sent as
+  written without a `Content-Type`. JSON requests get `application/json`.
 - `Generation::new(Provider, seed, now=utc, context=json)` creates a stream
   with a 32-byte seed. Call `stream.generate(Request, part)` to materialize
   a fresh part. Supports body paths, headers, query, path, status and message

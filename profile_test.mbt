@@ -27,7 +27,7 @@ test "differences identify status missing values arrays and scalar kinds" {
     0, 404, "text/plain", "{\"id\":\"7\",\"tags\":[]}",
   )
   assert_eq(errors.map(e => e.path), [
-    "/status", "/body/id", "/body/name", "/body/tags",
+    "/status", "/headers/content-type", "/body/id", "/body/name", "/body/tags",
   ])
   assert_eq(
     c.match_response(

@@ -311,6 +311,15 @@ pub fn Contract::match_response(
       },
     })
   }
+  if self.response_media[index] is None &&
+    response.get("body") is Some(expected) &&
+    !(expected is (Null | String(_))) &&
+    !json_type(media_name(content_type)) {
+    out.push({
+      path: "/headers/content-type",
+      reason: "expected application/json",
+    })
+  }
   if expects_no_body(response) {
     if !body.is_empty() {
       out.push({ path: "/body", reason: "expected an empty body", })

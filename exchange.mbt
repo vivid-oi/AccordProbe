@@ -7,6 +7,7 @@ pub struct Exchange {
   payload : Bytes?
   priv expected : Json
   priv empty_body : Bool
+  priv inferred_media : String
 }
 
 ///|
@@ -197,24 +198,33 @@ fn build_exchange(
     raise Invalid("/request/path: exceeds 8192 units")
   }
   let headers = wire_headers(r, lines)
+  let declared = headers.contains("content-type")
   if r.contains("matchingRules") {
-    let literal = r.copy()
+    let example = r.copy()
+    let mut assumed_media = ""
+    if !declared && r.get("body") is Some(body) {
+      let (media, value) = infer_body(body)
+      assumed_media = media
+      example["body"] = value
+    }
+    let literal = example.copy()
     literal.remove("matchingRules")
-    ignore(compare_parts(Request, raw, Json(literal)))
+    ignore(compare_parts(Request, Json(example), Json(literal), assumed_media~))
   }
   let payload = match r.get("body") {
     Some(v) => {
       if verb == "HEAD" {
         raise Invalid("/request/body: HEAD cannot carry a payload")
       }
-      if !headers.contains("content-type") {
-        headers["content-type"] = "application/json"
+      let data = if declared {
+        Some(encode_payload(v, headers["content-type"], "/request/body"))
+      } else {
+        undeclared_payload(v, headers)
       }
-      let data = encode_payload(v, headers["content-type"], "/request/body")
-      if data.length() > 1000000 {
+      if data is Some(bytes) && bytes.length() > 1000000 {
         raise Invalid("/request/body: exceeds 1 MB")
       }
-      Some(data)
+      data
     }
     None => None
   }
@@ -242,14 +252,51 @@ fn build_exchange(
     rs.remove("body")
     res["matchingRules"] = Json(rs)
   }
+  let mut inferred_media = ""
+  if res.get("body") is Some(body) && declared_media(res) is None {
+    let (media, value) = infer_body(body)
+    inferred_media = media
+    res["body"] = value
+  }
   if verb == "HEAD" && res.contains("body") {
     raise Invalid("/response/body: HEAD has no response body")
   }
   let sample = res.copy()
   sample.remove("matchingRules")
   sample.remove("generators")
-  ignore(compare_parts(ResponsePart, Json(res), Json(sample)))
-  { verb, target, headers, payload, expected: Json(res), empty_body, }
+  ignore(
+    compare_parts(
+      ResponsePart,
+      Json(res),
+      Json(sample),
+      assumed_media=inferred_media,
+    ),
+  )
+  {
+    verb,
+    target,
+    headers,
+    payload,
+    expected: Json(res),
+    empty_body,
+    inferred_media,
+  }
+}
+
+///|
+fn declared_media(part : Map[String, Json]) -> String? raise ContractError {
+  let fields = lower_keys(
+    fields_of(part, "headers", "/response"),
+    "/response/headers",
+  )
+  match fields.get("content-type") {
+    Some(String(s) | [String(s)]) => Some(s)
+    None => None
+    _ =>
+      raise Invalid(
+        "/response/headers/content-type: expected single media type",
+      )
+  }
 }
 
 ///|
@@ -301,6 +348,44 @@ pub fn Exchange::check_lines(
 }
 
 ///|
+/// Report a body that cannot be compared: absent, or of another media type than
+/// the example suggests when the contract declares none.
+fn Exchange::body_problem(
+  self : Exchange,
+  media : String,
+  actual : Map[String, Json],
+  data : Bytes,
+) -> String? raise ContractError {
+  let name = media_name(media)
+  if data.is_empty() {
+    return if json_type(name) {
+      Some("missing JSON body")
+    } else if text_type(name) && !name.contains("xml") && !form_media(name) {
+      Some("missing text body")
+    } else {
+      None
+    }
+  }
+  if self.inferred_media.is_empty() {
+    return None
+  }
+  let received = match declared_media(actual) {
+    Some(text) => media_name(text)
+    None => {
+      let text = @utf8.decode(data) catch {
+        _ => raise Invalid("/body: invalid UTF-8")
+      }
+      infer_body(Json(text)).0
+    }
+  }
+  if same_media(self.inferred_media, received) {
+    None
+  } else {
+    Some("expected \{self.inferred_media} content, received \{received}")
+  }
+}
+
+///|
 fn Exchange::check_fields(
   self : Exchange,
   status : Int32,
@@ -316,32 +401,25 @@ fn Exchange::check_fields(
     "headers": headers,
   }
   if res.get("body") is Some(_) {
-    let fields = lower_keys(
-      fields_of(res, "headers", "/response"),
-      "/response/headers",
-    )
-    let media = match fields.get("content-type") {
-      Some(String(s) | [String(s)]) => s
-      None => ""
-      _ =>
-        raise Invalid(
-          "/response/headers/content-type: expected single media type",
-        )
-    }
-    if data.is_empty() && json_type(media_name(media)) {
+    let media = declared_media(res).unwrap_or(self.inferred_media)
+    if self.body_problem(media, actual, data) is Some(reason) {
       let copy = res.copy()
       copy.remove("body")
       let rs = fields_of(res, "matchingRules", "/response").copy()
       rs.remove("body")
       copy["matchingRules"] = Json(rs)
       let errors = compare_parts(ResponsePart, Json(copy), Json(actual))
-      errors.push({ path: "/body", reason: "missing JSON body", })
+      errors.push({ path: "/body", reason, })
       return errors
     }
-
     actual["body"] = decode_payload(data, media, "/body")
   }
-  let errors = compare_parts(ResponsePart, self.expected, Json(actual))
+  let errors = compare_parts(
+    ResponsePart,
+    self.expected,
+    Json(actual),
+    assumed_media=self.inferred_media,
+  )
   if self.empty_body && !data.is_empty() {
     errors.push({ path: "/body", reason: "expected an empty body", })
   }

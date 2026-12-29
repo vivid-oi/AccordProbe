@@ -170,6 +170,7 @@ fn compare_parts(
   kind : Part,
   expected : Json,
   actual : Json,
+  assumed_media~ : String = "",
 ) -> Array[Mismatch] raise ContractError {
   let allowed = match kind {
     Request => ["method", "path", "query", "headers", "body"]
@@ -264,6 +265,9 @@ fn compare_parts(
     if e.get("status") != a.get("status") {
       out.push({ path: "/status", reason: "status differs", })
     }
+  }
+  if media.is_empty() {
+    media = assumed_media
   }
   let key = if kind is Message { "contents" } else { "body" }
   let path = "/" + key
