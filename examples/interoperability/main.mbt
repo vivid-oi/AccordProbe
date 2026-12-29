@@ -529,6 +529,12 @@ async fn main {
         }
         if replies.get(request.path) is Some(reply) {
           let received = body.read_all().text()
+          let headers : @wire.Headers = Map([
+            (@wire.CaseInsensitiveString("content-type"), reply.media),
+          ])
+          if reply.header is Some((name, value)) {
+            headers[@wire.CaseInsensitiveString(name)] = value
+          }
           connection.send_response(
             if received == reply.request {
               200
@@ -536,11 +542,11 @@ async fn main {
               400
             },
             "paired",
-            extra_headers=Map([
-              (@wire.CaseInsensitiveString("content-type"), reply.media),
-            ]),
+            extra_headers=headers,
           )
-          connection.write(reply.body)
+          if !reply.body.is_empty() {
+            connection.write(reply.body)
+          }
           connection.end_response()
           return
         }
@@ -631,6 +637,7 @@ async fn main {
       println(example.name + ": agreed")
     }
     paired(moon, node, scratch, reference_report, port, replies)
+    written_batch(moon, node, scratch, reference_report, port, replies)
     current = {
       name: "charset parameter name case",
       request: { "method": "GET", "path": "/media" },

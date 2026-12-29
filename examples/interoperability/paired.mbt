@@ -3,6 +3,7 @@
 priv struct Reply {
   request : String
   media : String
+  header : (String, String)?
   body : String
 }
 
@@ -91,7 +92,12 @@ async fn paired(
             "headers": { "Content-Type": media },
             "body": note,
           },
-          { request: note, media, body: "value=\{value}&sequence=\{n}", },
+          {
+            request: note,
+            media,
+            header: None,
+            body: "value=\{value}&sequence=\{n}",
+          },
           "sequence=\{n}&value=sku",
         )
       }
@@ -99,7 +105,12 @@ async fn paired(
         let body : Json = { "value": actual, "sequence": n }
         (
           { "method": "GET", "path": url },
-          { request: "", media: "application/json", body: body.stringify(), },
+          {
+            request: "",
+            media: "application/json",
+            header: None,
+            body: body.stringify(),
+          },
           { "value": sample, "sequence": n },
         )
       }

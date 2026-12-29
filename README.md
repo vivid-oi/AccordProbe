@@ -11,7 +11,7 @@ this project explores an independently usable portable MoonBit core.
 | Area | What works today |
 | --- | --- |
 | HTTP interactions | GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS with query, headers and provider states |
-| Bodies | JSON, UTF-8 text, XML, URL-encoded forms, multipart/form-data and declared binary types |
+| Bodies | JSON, UTF-8 text (including YAML, JavaScript and CSV), XML, URL-encoded forms, multipart/form-data and declared binary types |
 | Asynchronous messages | Contents and metadata through a callback or an HTTP message endpoint |
 | Matching rules | Type, bounds, regex, equality, numeric, calendar, content type and dictionary values, combined with AND or OR |
 | Generators | Random values, Uuid, Regex, Date/Time/DateTime, ProviderState and MockServerURL |
@@ -19,8 +19,8 @@ this project explores an independently usable portable MoonBit core.
 
 All 226 request, response and message cases in the pinned Pact V3 suite return
 the expected verdict, as listed in the [matrix](docs/matrix.md). CI also compares
-120 generated HTTP interactions with the official Pact Verifier. Limits for each
-area are described below. Unsupported input is rejected with an error.
+120 generated HTTP interactions and 16 contract shapes written by other tools with
+the official Pact Verifier. Limits for each area are described below. Unsupported input is rejected with an error.
 
 Out of scope: Pact V4, Pact Broker and plugins. Equivalence with the reference
 verifier has not been established for every regex dialect, scalar coercion,
@@ -32,8 +32,8 @@ longer-term direction and its acceptance criteria.
 
 ## Install
 
-Run `moon add vivid-oi/accordprobe@0.1.3` in a consumer module and import
-`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.3 source checkout.
+Run `moon add vivid-oi/accordprobe@0.1.4` in a consumer module and import
+`"vivid-oi/accordprobe"` in moon.pkg. The examples below use the 0.1.4 source checkout.
 
 Use the compiler and matching core version in .github/workflows/verify.yml.
 
@@ -257,12 +257,14 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
   media type are case insensitive. Duplicate names differing only in case
   and request media type parameters are rejected. Other request headers, scalar POST
   bodies and GET bodies are outside the profile.
-- Origin-relative paths without query, fragment, backslash, spaces or controls.
+- Origin-relative paths without query, fragment, backslash or controls. Spaces,
+  non-ASCII text and characters that a URL cannot hold are percent-encoded as
+  UTF-8. Existing escapes such as `%2F` stay as written.
 - Optional V3 `request.query` objects map names to nonempty arrays of strings.
   UTF-8 query names/values are percent-encoded once (`%20` for spaces, `%2B` for
   plus); empty strings and repeated values are retained. Keys sort lexically,
   values retain declaration order. At most 256 pairs and an 8192-code-unit full
-  target. Paths stay verbatim; put query data in `query`, never in `path`.
+  target. Put query data in `query`, never in `path`.
   String-form queries, bare/null values, empty value arrays and query matchers
   are refused rather than coerced or dropped.
 - Status 100..599 and an optional `Content-Type` response header declared as
@@ -275,11 +277,13 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
   as mismatches in the response.
 - Omitting `response.body` makes verification status/header-only, as used by
   [the 204 readiness example](examples/no-content.pact.json). A present body is
-  a JSON value, including explicit `null` or `""`. Zero received bytes are a
-  `/body` mismatch for a present example. Body rules require an example body.
+  a JSON value. An example of `null` or `""` expects a response without body
+  bytes, as in the official verifier. For any other example zero received bytes
+  are a `/body` mismatch. Body rules require an example body.
   HTTP size and UTF-8 checks apply to all responses.
-- Literal matching: object expected members are required, extra members allowed
-  for nonempty expected objects; an empty example requires an empty actual object;
+- Literal matching: object expected members are required and extra members are
+  allowed, so an empty example accepts any object. An `equality` rule compares
+  the whole value, rejects extra members and overrides rules below it;
   a direct `values` matcher on a dictionary instead checks the actual entries.
   Shared keys use their own examples. New keys use the lexically first example.
   Pair with `$.*` and `type` to accept changing keys with typed values.
@@ -311,10 +315,14 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
 - Calendar rules support date, time, datetime and timestamp with numeric and English
   Java formats such as `yyyy-MM-dd'T'HH:mm:ssXXX`. Years 0001–9999,
   leap days, offsets through ±18:00 and complete input consumption are checked.
+  The format may be stored under `format` or under the matcher's own name, as in
+  `{"match":"date","date":"yyyy-MM-dd"}`.
   Two-digit years refer to 2000–2099. Unsupported tokens fail compilation.
 - Up to 16 provider states per interaction, with object parameters. Compilation
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
+  Contracts downloaded from a Pact Broker load unchanged: `_id`, `_links` and
+  `createdAt` are ignored, and so are empty rule categories such as `"status": {}`.
 - One description may cover several interactions when their provider states or
   state parameters differ. Repeating both is an error. JSON reports list the
   state names of each interaction in `provider_states`. JUnit adds them to a
@@ -359,7 +367,11 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
 - `match_part(Request | ResponsePart | Message, expected, actual)` compares
   JSON-encoded Pact fragments. For multi-value header/query rules use
   `tag[*]` and `tag[1]` in the category alongside a type rule with bounds.
-  Repeated queries preserve order. Scalar header rules see joined values.
+  Repeated queries preserve order. A rule on Accept, Accept-Encoding,
+  Accept-Language, Allow, Cache-Control, If-Match, If-None-Match, Vary or an
+  Access-Control list header applies to each item. A rule on another header sees
+  its whole text. Without a rule, spacing around commas does not matter except in
+  dates and cookies.
   Common list headers (Accept, Link, Via, Vary and others) split outside
   quotes, comments and Link URIs. Set-Cookie remains separate. Media parameters
   ignore order and charset case while retaining case-sensitive boundary values. Requests check extra fields strictly.

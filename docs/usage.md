@@ -48,8 +48,8 @@ For a GET endpoint such as `/search`, supply `request.query` as
 returns `/search?empty=&q=%E4%B8%AD%E6%96%87%20%2B&tag=a%26b&tag=second`.
 The HTTP adapter sends this same target, and the session exposes it via `Send`.
 Use the target in local handler adapters too. Values are decoded strings, so an
-input `%20` becomes `%2520`; it does not turn into a space. Existing encoded
-paths are preserved. A stateless search contract needs no state URL:
+input `%20` becomes `%2520`; it does not turn into a space. A path keeps its
+existing escapes, and its spaces and non-ASCII text are encoded once. A stateless search contract needs no state URL:
 
 ```sh
 moon run --target wasm cmd/probe -- examples/search.pact.json http://127.0.0.1:8080

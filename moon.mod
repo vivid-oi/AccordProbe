@@ -1,6 +1,6 @@
 name = "vivid-oi/accordprobe"
 
-version = "0.1.3"
+version = "0.1.4"
 
 license = "Apache-2.0"
 

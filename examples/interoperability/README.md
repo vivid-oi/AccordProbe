@@ -37,3 +37,5 @@ This case asserts each verdict explicitly. A changed verdict on either side
 fails CI, so a version upgrade requires review.
 
 The extended CLI batch adds 120 reproducible HTTP interactions across integer, number, regex, boolean type, string type and URL-encoded forms. The provider also checks the bytes of each form request. Each family has ten positive and ten negative instances. Both runners send requests to the same provider. Results join by unique description. The check fails on missing, duplicate or unexpected rows, execution errors, a wrong mismatch path or a verdict change. A per-row disagreement prints the isolated synthetic interaction and actual body. This reduces a batch to one case without minimizing individual payloads.
+
+A second batch holds 16 interactions in pairs of accepted and rejected replies, in one file with Pact Broker fields and empty rule categories. It covers empty object and `null` body examples, equality below a type rule, header list spacing, rules on list headers, the V3 `date` format key, YAML text and encoded paths. Both verifiers must return the expected verdict for each description.
