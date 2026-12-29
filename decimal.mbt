@@ -52,10 +52,8 @@ fn exact_number(token : String) -> ExactNumber raise ContractError {
   }
   let decimal = point || has_exponent
   let coefficient = digits.to_string()
-  if !decimal && (coefficient.length() > 15 || token == "-0") {
-    raise Invalid(
-      "plain integer must have at most 15 digits and cannot be negative zero",
-    )
+  if token == "-0" {
+    raise Invalid("plain integer cannot be negative zero")
   }
   let mut start = 0
   while start < coefficient.length() && coefficient.code_unit_at(start) == '0' {

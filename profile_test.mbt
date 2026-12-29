@@ -65,7 +65,7 @@ test "JSON rejects ambiguity malformed input precision loss and nesting budget" 
     bad in [
       "{",
       "{\"a\":1,\"\\u0061\":2}",
-      "9007199254740993",
+      String::from_array(Array::make(129, '1')),
       "1e129",
       "1e-129",
       "-0",
@@ -89,6 +89,35 @@ test "JSON rejects ambiguity malformed input precision loss and nesting budget" 
     })
     is None,
   )
+}
+
+///|
+test "integers of any accepted length compare exactly and keep their token" {
+  let long = "123456789012345678901234567890"
+  let plan = response_contract(
+    @accordprobe.parse_json(
+      "{\"body\":{\"id\":1234567890123456789,\"next\":9007199254740993,\"long\":\{long}}}",
+    ),
+  )
+  assert_true(plan.encode().contains(long))
+  let check = (id : String, next : String, long : String) => {
+    plan
+    .match_response(
+      0,
+      200,
+      "",
+      "{\"id\":\{id},\"next\":\{next},\"long\":\{long},\"at\":1767225600000000}",
+    )
+    .map(m => m.path)
+  }
+  assert_eq(check("1234567890123456789", "9007199254740993", long), [])
+  assert_eq(
+    check("1234567890123456788", "9007199254740992", long[1:].to_owned()),
+    ["/body/id", "/body/long", "/body/next"],
+  )
+  assert_eq(check("-1234567890123456789", "9007199254740993.0", long), [
+    "/body/id", "/body/next",
+  ])
 }
 
 ///|
