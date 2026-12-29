@@ -16,9 +16,17 @@ fn rule_kind(rule : BodyRule) -> String {
 
 ///|
 fn RuleIndex::explain(self : RuleIndex, steps : Array[Step]) -> Json {
-  guard self.select(steps) is Some(group) else {
-    return { "source": "literal" }
+  let mut selected = self.select(steps)
+  // Equality on an enclosing value decides before the rules below it.
+  for n in 0..<steps.length() {
+    if self.select(steps[:n].to_owned()) is Some(g) &&
+      !g.any &&
+      g.rules.any(r => r is Equal) {
+      selected = Some(g)
+      break
+    }
   }
+  guard selected is Some(group) else { return { "source": "literal" } }
   let mut weight = 2L
   let mut path = "$"
   for step in group.steps {

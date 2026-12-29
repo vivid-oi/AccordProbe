@@ -60,7 +60,8 @@ fn test_rule(
         return Some("invalid calendar value or format")
       }
     Content(media) =>
-      if !matches_bytes(media, @utf8.encode(scalar_text(actual))) {
+      if actual is Object(_) ||
+        !matches_bytes(media, @utf8.encode(scalar_text(actual))) {
         return Some("expected content type " + media)
       }
     Includes(s) =>
@@ -121,6 +122,18 @@ fn compare_indexed(
 }
 
 ///|
+/// List every difference between two containers without applying rules.
+fn exact_differences(
+  expected : Json,
+  actual : Json,
+  path : String,
+) -> Array[Mismatch] raise ContractError {
+  let out = []
+  compare(expected, actual, path, [], out, strict=true)
+  out
+}
+
+///|
 fn Comparison::visit(
   self : Comparison,
   expected : Json,
@@ -135,8 +148,24 @@ fn Comparison::visit(
   let mut repeated = false
   let mut values = false
   if group is Some(g) {
+    // Equality covers the whole value, so nested rules cannot relax it.
+    let exact = if g.rules.any(r => r is Equal) &&
+      (expected, actual) is ((Object(_), Object(_)) | (Array(_), Array(_))) {
+      Some(exact_differences(expected, actual, path))
+    } else {
+      None
+    }
+    if exact is Some([]) && g.any {
+      return
+    }
     let mut failure = None
     for rule in g.rules {
+      if rule is Equal && exact is Some([_, ..]) && g.any {
+        if failure is None {
+          failure = Some("value differs")
+        }
+        continue
+      }
       let result = test_rule(
         rule,
         expected,
@@ -170,6 +199,10 @@ fn Comparison::visit(
         },
       })
     }
+    if exact is Some(differences) && !g.any {
+      self.out.append(differences)
+      return
+    }
   } else if test_rule(Equal, expected, actual, true, path) is Some(reason) {
     self.out.push({ path, reason, })
     return
@@ -198,7 +231,8 @@ fn Comparison::visit(
         }
         return
       }
-      if e.is_empty() && !a.is_empty() && !repeated {
+      // Responses may carry extra fields, so an empty example accepts any object.
+      if e.is_empty() && !a.is_empty() && self.strict && !repeated {
         self.out.push({ path, reason: "expected empty object", })
       }
       let keys = e.keys().collect()

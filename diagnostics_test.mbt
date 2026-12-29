@@ -45,3 +45,24 @@ test "transport diagnostics omit arbitrary failure strings" {
   assert_false(s.explain().stringify().contains("secret"))
   assert_true(s.explain() is { "execution_errors": 1, "exit_code": 2, .. })
 }
+
+///|
+test "a mismatch below equality names the equality rule" {
+  let source =
+    #|{"consumer":{"name":"c"},"provider":{"name":"p"},"metadata":{"pactSpecification":{"version":"3.0.0"}},"interactions":[{"description":"d","request":{"method":"GET","path":"/"},"response":{"status":200,"body":{"a":{"b":1}},"matchingRules":{"body":{"$.a":{"matchers":[{"match":"equality"}]},"$.a.b":{"matchers":[{"match":"type"}]}}}}}]}
+  let session = @accordprobe.Session::new(@accordprobe.compile(source))
+  session.accept(Response(200, "", "{\"a\":{\"b\":2}}"))
+  guard session.explain()
+    is {
+      "details": [
+        {
+          "path": "/body/a/b",
+          "rule": { "matchers": ["equality"], "source": "inherited", .. },
+          ..
+        },
+      ],
+      ..
+    } else {
+    fail(session.explain().stringify())
+  }
+}

@@ -140,10 +140,8 @@ test "empty objects headers pointer escaping and repeated output" {
     ),
   )
   assert_eq(c.match_response(0, 200, "application/json", "{}").length(), 0)
-  assert_eq(
-    c.match_response(0, 200, "application/json", "{\"x\":1}")[0].path,
-    "/body",
-  )
+  assert_eq(c.match_response(0, 200, "application/json", "{\"x\":1}"), [])
+  assert_eq(c.match_response(0, 200, "application/json", "[]")[0].path, "/body")
   assert_eq(
     c.match_response(0, 200, "text/plain", "{}")[0].path,
     "/headers/content-type",
