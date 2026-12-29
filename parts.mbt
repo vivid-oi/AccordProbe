@@ -266,6 +266,17 @@ fn compare_parts(
     }
     return out
   }
+  if form_media(mime) {
+    guard body is String(sample) else {
+      raise Invalid("/expected" + path + ": expected form text")
+    }
+    match a.get(key) {
+      Some(String(text)) => match_form(sample, text, body_rules, path, out)
+      None if sample.is_empty() && body_rules.is_empty() => ()
+      _ => out.push({ path, reason: "missing form body", })
+    }
+    return out
+  }
   media = media.to_lower()
   if binary_media(mime) {
     binary_part(body, a.get(key), body_rules, path, out)

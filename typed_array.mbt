@@ -73,6 +73,10 @@ fn test_rule(
         (kind == "decimal" && !is_decimal(actual)) {
         return Some("expected JSON " + kind)
       }
+    NumericText(kind) =>
+      if !(actual is String(text) && numeric_text(kind, text)) {
+        return Some("expected " + kind + " text")
+      }
     BooleanValue =>
       if !(actual is (True | False | String("true") | String("false"))) {
         return Some("expected boolean")

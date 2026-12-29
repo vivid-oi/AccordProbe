@@ -275,6 +275,16 @@ fn Generation::rewrite(
 }
 
 ///|
+fn form_part(kind : Part, part : Map[String, Json]) -> Bool raise ContractError {
+  let media = if kind is Message {
+    metadata_of(part, "").get("contentType")
+  } else {
+    lower_keys(fields_of(part, "headers", ""), "/headers").get("content-type")
+  }
+  media is Some(String(text) | [String(text)]) && form_media(media_name(text))
+}
+
+///|
 /// Materialize a Pact part. Only the executed generators field is removed.
 pub fn Generation::generate(
   self : Generation,
@@ -338,6 +348,14 @@ pub fn Generation::generate(
           )
         }
         seen[steps] = at
+        if !steps.is_empty() && target is String(text) && form_part(kind, m) {
+          m[field] = Json(
+            rewrite_form(text, steps, at, old => {
+              scalar_text(self.rewrite(Json(old), [], 0, rule, at, budget))
+            }),
+          )
+          continue
+        }
         m[field] = self.rewrite(target, steps, 0, rule, at, budget)
       } else {
         guard target is Object(values) && values.get(key) is Some(old) else {

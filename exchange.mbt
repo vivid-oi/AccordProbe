@@ -19,6 +19,14 @@ fn json_type(t : String) -> Bool {
 }
 
 ///|
+fn text_type(t : String) -> Bool {
+  t.has_prefix("text/") ||
+  t == "application/xml" ||
+  t.has_suffix("+xml") ||
+  form_media(t)
+}
+
+///|
 fn encode_payload(
   body : Json,
   media : String,
@@ -34,7 +42,7 @@ fn encode_payload(
   if json_type(t) {
     return @utf8.encode(body.stringify())
   }
-  if t.has_prefix("text/") || t == "application/xml" || t.has_suffix("+xml") {
+  if text_type(t) {
     guard body is String(s) else { raise Invalid(path + ": expected text") }
     return @utf8.encode(s)
   }
@@ -62,7 +70,7 @@ fn decode_payload(
       Invalid(s) => raise Invalid(path + ": " + s)
     }
   }
-  if t.has_prefix("text/") || t == "application/xml" || t.has_suffix("+xml") {
+  if text_type(t) {
     return Json(text)
   }
   raise Invalid(path + ": unsupported media type " + t)

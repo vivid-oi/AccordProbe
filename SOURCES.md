@@ -33,7 +33,11 @@
   consumer example and differential cases are authored for this project.
   See [the example](examples/interoperability/README.md) for exact version
   and comparison scope.
-- HTTP, timeout, filesystem and subprocess I/O use `moonbitlang/async` 0.22.5,
+- URL-encoded form parsing and escaping follow the
+  [WHATWG URL Standard](https://url.spec.whatwg.org/#application/x-www-form-urlencoded).
+  Field rules were checked against the behavior of Pact Verifier v1.5.2. No code
+  is copied.
+- HTTP, timeout, filesystem and subprocess I/O use `moonbitlang/async` 0.22.11,
   Apache-2.0: https://github.com/moonbitlang/async . This dependency is not vendored.
   The CLI's target-specific process exit binding follows the existing
   MetricStitch CLI pattern (same source repository/license noted above).

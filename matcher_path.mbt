@@ -131,6 +131,7 @@ priv enum BodyRule {
   Content(String)
   Includes(String)
   Numeric(String)
+  NumericText(String)
   NullValue
   BooleanValue
 }

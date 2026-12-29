@@ -8,7 +8,7 @@ fn rule_kind(rule : BodyRule) -> String {
     Calendar(_) => "calendar"
     Includes(_) => "include"
     Content(_) => "contentType"
-    Numeric(k) => k
+    Numeric(k) | NumericText(k) => k
     NullValue => "null"
     BooleanValue => "boolean"
   }
