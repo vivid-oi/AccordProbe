@@ -144,6 +144,21 @@ priv struct Group {
 }
 
 ///|
+/// Headers, queries, forms, XML attributes and XML text carry numbers as text.
+fn Group::over_text(self : Group) -> Group {
+  {
+    ..self,
+    rules: self.rules.map(r => {
+      if r is Numeric(kind) {
+        NumericText(kind)
+      } else {
+        r
+      }
+    }),
+  }
+}
+
+///|
 fn array_bound(
   fields : Map[String, Json],
   key : String,

@@ -115,8 +115,8 @@ fn form_fields(
 }
 
 ///|
-/// Form values are text. Accept the spellings that the official verifier reads
-/// as numbers, whose integer form is unsigned.
+/// Accept the spellings that the official verifier reads as numbers in text,
+/// whose integer form is unsigned.
 fn numeric_text(kind : String, text : String) -> Bool {
   if kind == "integer" {
     re"^[+]?[0-9]+$".execute(text) is Some(_)
@@ -140,8 +140,7 @@ fn match_form(
   let left = form_fields(expected, "/expected" + path)
   let right = form_fields(actual, "/actual" + path)
   let groups = compile_matchers(Json(left), raw, "/matchingRules/body").map(g => {
-    ..g,
-    rules: g.rules.map(r => if r is Numeric(k) { NumericText(k) } else { r }),
+    g.over_text()
   })
   let index = rule_index(groups)
   let ctx : Comparison = {

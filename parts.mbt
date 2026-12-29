@@ -65,7 +65,15 @@ fn category_values(
     if !compiled.contains(key) {
       compiled[key] = []
     }
-    compiled[key].push(compile_group(steps, rule, loc))
+    let group = compile_group(steps, rule, loc)
+    // Metadata values are JSON. Header and query values are always text.
+    compiled[key].push(
+      if category == "metadata" {
+        group
+      } else {
+        group.over_text()
+      },
+    )
   }
   for key, v in m {
     let at = base + pointer(key)

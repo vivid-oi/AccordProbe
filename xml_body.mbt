@@ -195,7 +195,13 @@ fn match_xml(
     if groups.any(other => other.steps == normalized) {
       raise Invalid(at + ": duplicate normalized XML path")
     }
-    groups.push(g)
+    // Numbers appear in attributes and text, never as the element itself.
+    let scalar = match normalized.last() {
+      Some(Field(name)) => name.has_prefix("@") || name == "#text"
+      Some(AnyField) => true
+      _ => false
+    }
+    groups.push(if scalar { g.over_text() } else { g })
   }
   xml_compare(
     e,

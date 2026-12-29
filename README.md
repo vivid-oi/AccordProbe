@@ -298,6 +298,8 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
   integers, fractional or exponent tokens, and either numeric form. Numeric
   literals compare exact decimal values within the same token kind. Original
   tokens survive contract encoding, POST serialization, and state parameters.
+  In headers, queries, forms, XML attributes and XML `#text` these rules read the
+  text, so an `integer` rule on `X-Total` accepts `40`. Integer text is unsigned.
   JSON input allows 1M UTF-16 code units and at most 32 nested objects or
   arrays, counting the root container and empty containers. The same limit
   covers opaque metadata and extra fields in parsed responses. Duplicate decoded keys
