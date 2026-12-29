@@ -83,7 +83,9 @@ fn category_values(
       continue
     }
     if category == "metadata" {
-      compare(v, av, at, group, out)
+      if !(group.is_empty() && same_metadata_media(key, v, av)) {
+        compare(v, av, at, group, out)
+      }
       continue
     }
     let expected = string_list(v, at)
@@ -99,6 +101,20 @@ fn category_values(
         })
       }
     }
+  }
+}
+
+///|
+/// Compare a content type in message metadata like the HTTP header, so that a
+/// provider may add a charset the example does not mention.
+fn same_metadata_media(key : String, expected : Json, actual : Json) -> Bool {
+  guard ["contenttype", "content-type"].contains(key.to_lower()) &&
+    expected is String(e) &&
+    actual is String(a) else {
+    return false
+  }
+  header_matches("content-type", e, a) catch {
+    _ => false
   }
 }
 

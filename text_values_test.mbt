@@ -114,3 +114,52 @@ test "metadata numbers stay JSON values" {
     )
   }
 }
+
+///|
+test "message content types compare like the HTTP header" {
+  for
+    (example, received, same) in [
+      ("application/json", "application/json; charset=utf-8", true),
+      (
+        "application/json;charset=UTF-8", "application/json; charset=utf-8", true,
+      ),
+      ("application/json; charset=utf-8", "application/json", false),
+      ("application/json", "text/plain", false),
+      ("application/json", "application/json; charset", false),
+    ] {
+    for key in ["contentType", "content-type"] {
+      let part = fn(media : String) -> Json {
+        let metadata : Map[String, Json] = Map([(key, Json(media))])
+        { "metadata": Json(metadata), "contents": { "id": 1 } }
+      }
+      assert_eq(
+        rejected(Message, part(example), part(received)),
+        if same {
+          []
+        } else {
+          ["/metadata/" + key]
+        },
+      )
+    }
+  }
+  // Other metadata and an explicit equality rule remain exact.
+  let topic : Json = { "metadata": { "topic": "a;b" }, "contents": 1 }
+  assert_eq(
+    rejected(Message, topic, { "metadata": { "topic": "a;b;c" }, "contents": 1 }),
+    ["/metadata/topic"],
+  )
+  let exact : Json = {
+    "metadata": { "contentType": "application/json" },
+    "contents": 1,
+    "matchingRules": {
+      "metadata": { "contentType": { "matchers": [{ "match": "equality" }] } },
+    },
+  }
+  assert_eq(
+    rejected(Message, exact, {
+      "metadata": { "contentType": "application/json; charset=utf-8" },
+      "contents": 1,
+    }),
+    ["/metadata/contentType"],
+  )
+}
