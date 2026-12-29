@@ -1,15 +1,18 @@
 ///|
-fn percent_encode(value : String) -> String raise ContractError {
+fn percent_encode(
+  value : String,
+  keep~ : String = "-._~",
+) -> String raise ContractError {
   if value.length() > 8192 {
-    raise Invalid("query component exceeds target budget")
+    raise Invalid("URL component exceeds target budget")
   }
   let bytes = @utf8.encode(value)
   // Refuse lossy encoding of any ill-formed UTF-16 input.
   let decoded = @utf8.decode(bytes, ignore_bom=false) catch {
-    _ => raise Invalid("invalid query Unicode")
+    _ => raise Invalid("invalid URL Unicode")
   }
   if decoded != value {
-    raise Invalid("query Unicode cannot be encoded losslessly")
+    raise Invalid("URL Unicode cannot be encoded losslessly")
   }
   let hex = "0123456789ABCDEF"
   let out = StringBuilder()
@@ -19,10 +22,7 @@ fn percent_encode(value : String) -> String raise ContractError {
     if (n >= 65 && n <= 90) ||
       (n >= 97 && n <= 122) ||
       (n >= 48 && n <= 57) ||
-      n == 45 ||
-      n == 46 ||
-      n == 95 ||
-      n == 126 {
+      keep.contains_char(n.unsafe_to_char()) {
       out.write_char(n.unsafe_to_char())
       length += 1
     } else {
@@ -34,7 +34,7 @@ fn percent_encode(value : String) -> String raise ContractError {
       length += 3
     }
     if length > 8192 {
-      raise Invalid("encoded query component exceeds target budget")
+      raise Invalid("encoded URL component exceeds target budget")
     }
   }
   out.to_string()
@@ -50,13 +50,17 @@ fn compile_target(
     path.has_prefix("//") ||
     path.contains("?") ||
     path.contains("#") ||
-    path.to_array().any(c => c <= ' ' || c == '\u007f' || c == '\\') {
+    path.to_array().any(c => c < ' ' || c == '\u007f' || c == '\\') {
     raise Invalid(
       base +
       "/path: expected origin-relative path without query/fragment/control characters",
     )
   }
-  // Paths are retained verbatim. Query values alone are percent-encoded.
+  // Keep valid URL characters and existing escapes, then encode the rest as
+  // the official verifier does. A literal "%" therefore stays as written.
+  let path = percent_encode(path, keep="-._~!$%&'()*+,/:;=@[]|") catch {
+    Invalid(reason) => raise Invalid(base + "/path: " + reason)
+  }
   let query = request.get("query").unwrap_or(Json::empty_object())
   guard query is Object(params) else {
     raise Invalid(base + "/query: expected an object of string arrays")

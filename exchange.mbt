@@ -29,7 +29,13 @@ fn text_type(t : String) -> Bool {
   t.has_prefix("text/") ||
   t == "application/xml" ||
   t.has_suffix("+xml") ||
-  form_media(t)
+  t.has_suffix("+yaml") ||
+  form_media(t) ||
+  [
+    "application/yaml", "application/x-yaml", "application/toml", "application/javascript",
+    "application/x-javascript", "application/ecmascript", "application/sql", "application/csv",
+    "application/x-ndjson", "application/jwt", "application/x-sh",
+  ].contains(t)
 }
 
 ///|

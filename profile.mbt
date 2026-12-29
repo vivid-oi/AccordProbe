@@ -43,6 +43,47 @@ fn object(
 }
 
 ///|
+/// Accept the fields that a Pact Broker adds to a contract it returns. They
+/// describe storage and never change a verdict.
+fn stored_object(
+  value : Json,
+  allowed : Array[String],
+  path : String,
+) -> Map[String, Json] raise ContractError {
+  let fields = object(value, [..allowed, "_id", "_links", "createdAt"], path).copy()
+  for key in ["_id", "_links", "createdAt"] {
+    fields.remove(key)
+  }
+  fields
+}
+
+///|
+/// Pact writers emit empty categories such as "path": {} or "status": {}.
+/// Without matchers they add no rule.
+fn active_rules(
+  fields : Map[String, Json],
+  allowed : Array[String],
+  path : String,
+) -> Map[String, Json] raise ContractError {
+  let result = Map([])
+  for key, value in fields_of(fields, "matchingRules", path) {
+    let empty = match value {
+      Object(rule) => rule.is_empty()
+      _ => false
+    }
+    let known = [
+      "path", "query", "header", "body", "method", "status", "metadata",
+    ].contains(key)
+    let unused = ["path", "method", "status"].contains(key) &&
+      value is { "matchers": Array([]), .. }
+    if !(known && empty) && !unused {
+      result[key] = value
+    }
+  }
+  object(Json(result), allowed, path + "/matchingRules")
+}
+
+///|
 fn req(
   obj : Map[String, Json],
   key : String,
@@ -100,13 +141,9 @@ fn rules(
   response : Map[String, Json],
   path : String,
 ) -> Map[String, Json] raise ContractError {
-  let root = object(
-    response.get("matchingRules").unwrap_or(Json::empty_object()),
-    ["body"],
-    path,
-  )
+  let root = active_rules(response, ["body"], path)
   guard root.get("body").unwrap_or(Json::empty_object()) is Object(body) else {
-    raise Invalid(path + "/body: expected object")
+    raise Invalid(path + "/matchingRules/body: expected object")
   }
   body
 }
@@ -116,7 +153,7 @@ fn rules(
 /// unsupported rules reject the whole contract before any execution.
 pub fn compile(source : String) -> Contract raise ContractError {
   let value = parse_json(source)
-  let root = object(
+  let root = stored_object(
     value,
     ["consumer", "provider", "interactions", "metadata"],
     "",
@@ -144,7 +181,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
   let response_media : Array[JsonMedia?] = []
   for index, item in items {
     let base = "/interactions/" + index.to_string()
-    let i = object(
+    let i = stored_object(
       item,
       ["description", "request", "response", "providerStates"],
       base,
@@ -175,7 +212,7 @@ pub fn compile(source : String) -> Contract raise ContractError {
       ),
     )
     let rule_path = response_path + "/matchingRules"
-    let body_rules = rules(response, rule_path)
+    let body_rules = rules(response, response_path)
     match response.get("body") {
       Some(body) =>
         compiled.push(

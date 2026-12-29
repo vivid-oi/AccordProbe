@@ -12,7 +12,7 @@ pub async fn verify_messages(
   handler : async (MessageAction) -> String,
   generation? : Generation,
 ) -> Array[Mismatch] raise ContractError {
-  let root = object(
+  let root = stored_object(
     parse_json(source),
     ["consumer", "provider", "metadata", "messages"],
     "",
@@ -35,7 +35,7 @@ pub async fn verify_messages(
   let plans = []
   for i, item in items {
     let base = "/messages/\{i}"
-    let m = object(
+    let m = stored_object(
       item,
       [
         "description", "providerStates", "contents", "metadata", "metaData", "matchingRules",

@@ -163,11 +163,7 @@ fn compare_parts(
     ResponsePart => ["body", "header"]
     Message => ["body", "metadata"]
   }
-  let rs = object(
-    e.get("matchingRules").unwrap_or(Json::empty_object()),
-    cats,
-    "/matchingRules",
-  )
+  let rs = active_rules(e, cats, "")
   let out = []
   let mut media = ""
   let mut actual_media = ""

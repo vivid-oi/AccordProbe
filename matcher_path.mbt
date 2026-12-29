@@ -202,9 +202,12 @@ fn compile_group(
         rules.push(RegexText(unicode_pattern(pattern, p + "/regex")))
       }
       "date" | "time" | "datetime" | "timestamp" => {
-        ignore(object(item, ["match", "format"], p))
+        // Pact V3 writers name the format after the matcher, later ones "format".
+        ignore(object(item, ["match", "format", kind], p))
         let format = if fields.contains("format") {
           required_string(fields, "format", p)
+        } else if fields.contains(kind) {
+          required_string(fields, kind, p)
         } else {
           match kind {
             "date" => "yyyy-MM-dd"

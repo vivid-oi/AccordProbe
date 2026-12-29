@@ -5,7 +5,7 @@ pub async fn verify_delivery(
   fetch : async (Json) -> (String, String, Bytes),
   now~ : String = "",
 ) -> Verification raise ContractError {
-  let root = object(
+  let root = stored_object(
     parse_json(source),
     ["consumer", "provider", "metadata", "messages"],
     "",
@@ -25,7 +25,7 @@ pub async fn verify_delivery(
   )
   for i, item in items {
     let base = "/messages/\{i}"
-    let m = object(
+    let m = stored_object(
       item,
       [
         "description", "contents", "metadata", "metaData", "generators", "providerStates",

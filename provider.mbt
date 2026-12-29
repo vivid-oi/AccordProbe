@@ -113,7 +113,7 @@ pub async fn verify_provider(
   seed~ : Bytes = b"12345678901234567890123456789012",
   now~ : String = "",
 ) -> Verification raise ContractError {
-  let root = object(
+  let root = stored_object(
     parse_json(source),
     ["consumer", "provider", "metadata", "interactions"],
     "",
@@ -129,7 +129,7 @@ pub async fn verify_provider(
   let seen = Map([])
   for i, item in items {
     let base = "/interactions/\{i}"
-    let m = object(
+    let m = stored_object(
       item,
       ["description", "providerStates", "request", "response"],
       base,
