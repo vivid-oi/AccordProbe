@@ -385,7 +385,9 @@ Wasm-GC and JavaScript; the pure contract/session core supports both.
   ignore order and charset case while retaining case-sensitive boundary values. Requests check extra fields strictly.
   XML uses expanded names, attributes
   and ordered same-name siblings. A type rule on an element or its parent accepts
-  another number of items, at least one, and checks each of them. Direct text nodes are trimmed individually then joined at `#text`. Mixed content keeps children separate from direct text. Text and attribute matchers support AND and OR. DTDs are rejected.
+  another number of items, at least one, and checks each of them. XML paths carry no
+  positions: a rule on `$.shelf.book[*]` or `$.shelf.book[0]` selects nothing and the
+  example is compared as written. Use `$.shelf.book`. Direct text nodes are trimmed individually then joined at `#text`. Mixed content keeps children separate from direct text. Text and attribute matchers support AND and OR. DTDs are rejected.
 - A message `contentType` or `content-type` in the metadata compares like the HTTP
   header. A provider may add `; charset=utf-8` to an example without it.
 - `prepare_exchange` and `--http` read a body without a declared `Content-Type` by

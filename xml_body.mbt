@@ -200,15 +200,14 @@ fn match_xml(
   for k, v in raw {
     let at = "/matchingRules/body/" + pointer(k)
     let steps = parse_path(k, at)
-    // XML siblings are grouped by expanded element name. Repetition does
-    // not introduce a JSON array into the element's attribute path.
-    let normalized = steps.map(s => if s is AnyIndex { AnyField } else { s })
-    let g = compile_group(normalized, v, at)
-    if groups.any(other => other.steps == normalized) {
-      raise Invalid(at + ": duplicate normalized XML path")
+    // XML paths name elements without positions, so a rule on `[*]` or `[0]`
+    // selects nothing, as in the official verifier.
+    let g = compile_group(steps, v, at)
+    if groups.any(other => other.steps == steps) {
+      raise Invalid(at + ": duplicate XML path")
     }
     // Numbers appear in attributes and text, never as the element itself.
-    let scalar = match normalized.last() {
+    let scalar = match steps.last() {
       Some(Field(name)) => name.has_prefix("@") || name == "#text"
       Some(AnyField) => true
       _ => false

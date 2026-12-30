@@ -42,3 +42,30 @@ test "a type rule repeats XML elements and checks every item" {
   )
   assert_eq(fixed.map(d => d.path), ["/body/shelf/book"])
 }
+
+///|
+test "XML rules with a position select nothing" {
+  let example = "<shelf><book id=\"1\"><title>a</title></book></shelf>"
+  let other = "<shelf><book id=\"2\"><title>b</title></book></shelf>"
+  for path in ["$.shelf.book[*]", "$.shelf.book[0]", "$.shelf[*]", "$[*]"] {
+    let check = fn(body : String) raise {
+      @accordprobe.match_part(ResponsePart, shelf(example, path~), shelf(body)).map(d => {
+          d.path
+        },
+      )
+    }
+    assert_eq(check(example), [])
+    assert_eq(check(other), [
+      "/body/shelf/book/0/@id", "/body/shelf/book/0/title/0/#text",
+    ])
+  }
+  // The same rule without a position applies to every item.
+  assert_eq(
+    @accordprobe.match_part(
+      ResponsePart,
+      shelf(example, path="$.shelf.book"),
+      shelf(other),
+    ),
+    [],
+  )
+}
