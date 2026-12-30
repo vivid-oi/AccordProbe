@@ -59,6 +59,12 @@ fn written_examples() -> Array[Written] {
     #|{"status":200,"body":"<shelf><id>1</id></shelf>"}
   let any_text =
     #|{"status":200,"headers":{"Content-Type":"text/plain"},"body":"OK","matchingRules":{"body":{"$":{"matchers":[{"match":"type"}]}}}}
+  let unused =
+    #|{"status":200,"headers":null,"body":{"id":1},"matchingRules":null,"generators":null}
+  let first =
+    #|{"status":200,"headers":{"Content-Type":"application/xml"},"body":"<shelf><book>A</book></shelf>","matchingRules":{"body":{"$.shelf.book[*]":{"matchers":[{"match":"type"}]}}}}
+  let nothing : Json = { "path": {}, "method": {}, "header": null }
+  let bare : Json = [{ "name": "a loan", "params": null }]
   let loan : Json = {
     "path": {
       "type": "ProviderState",
@@ -202,6 +208,36 @@ fn written_examples() -> Array[Written] {
       target="/written/loans/8",
       generators=loan,
       states=[{ "name": "a loan", "params": { "id": 8 } }],
+    ),
+    written(
+      "null and empty optional fields",
+      true,
+      unused,
+      "{\"id\":1}",
+      generators=nothing,
+      states=bare,
+    ),
+    written(
+      "null and empty optional fields with a changed body",
+      false,
+      unused,
+      "{\"id\":2}",
+      generators=nothing,
+      states=bare,
+    ),
+    written(
+      "XML rule with a position keeps the example",
+      true,
+      first,
+      "<shelf><book>A</book></shelf>",
+      media="application/xml",
+    ),
+    written(
+      "XML rule with a position ignores no change",
+      false,
+      first,
+      "<shelf><book>B</book></shelf>",
+      media="application/xml",
     ),
   ]
 }
