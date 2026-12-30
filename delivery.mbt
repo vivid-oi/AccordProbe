@@ -33,6 +33,7 @@ pub async fn verify_delivery(
       ],
       base,
     )
+    drop_null(m, ["providerStates", "metadata", "metaData", "matchingRules"])
     let name = case_name(m, seen, base)
     let states = provider_states(m, base)
     let g : Generation = {

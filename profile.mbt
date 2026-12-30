@@ -58,6 +58,44 @@ fn stored_object(
 }
 
 ///|
+/// Some Pact writers record an unused optional field as null. Outside the
+/// strict profile it counts as absent.
+fn drop_null(fields : Map[String, Json], keys : Array[String]) -> Unit {
+  for key in keys {
+    if fields.get(key) is Some(Null) {
+      fields.remove(key)
+    }
+  }
+}
+
+///|
+let categories : Array[String] = [
+  "path", "query", "header", "body", "method", "status", "metadata",
+]
+
+///|
+/// Leave out generator categories that hold nothing. An unknown category stays
+/// and is refused by the caller.
+fn active_generators(
+  fields : Map[String, Json],
+  path : String,
+) -> Map[String, Json] raise ContractError {
+  drop_null(fields, ["generators"])
+  let result = Map([])
+  for key, value in fields_of(fields, "generators", path) {
+    let unused = match value {
+      Null => true
+      Object(rules) => rules.is_empty()
+      _ => false
+    }
+    if !(unused && categories.contains(key)) {
+      result[key] = value
+    }
+  }
+  result
+}
+
+///|
 /// Pact writers emit empty categories such as "path": {} or "status": {}.
 /// Without matchers they add no rule.
 fn active_rules(
@@ -71,12 +109,9 @@ fn active_rules(
       Object(rule) => rule.is_empty()
       _ => false
     }
-    let known = [
-      "path", "query", "header", "body", "method", "status", "metadata",
-    ].contains(key)
     let unused = ["path", "method", "status"].contains(key) &&
       value is { "matchers": Array([]), .. }
-    if !(known && empty) && !unused {
+    if !(empty && categories.contains(key)) && !unused {
       result[key] = value
     }
   }

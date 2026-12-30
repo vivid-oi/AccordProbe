@@ -187,6 +187,7 @@ fn build_exchange(
     ["method", "path", "headers", "query", "body", "matchingRules"],
     "/request",
   )
+  drop_null(r, ["headers", "query", "matchingRules"])
   let verb = required_string(r, "method", "/request").to_upper()
   guard ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].contains(
     verb,
@@ -234,6 +235,7 @@ fn build_exchange(
     ["status", "headers", "body", "matchingRules", "generators"],
     "/response",
   )
+  drop_null(res, ["headers", "matchingRules", "generators"])
   // Response generators serve the consumer's mock server. Like the official
   // verifier, compare the provider with the recorded example instead.
   ignore(fields_of(res, "generators", "/response"))

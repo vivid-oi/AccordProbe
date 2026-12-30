@@ -299,11 +299,7 @@ pub fn Generation::generate(
     ResponsePart => ["status", "header", "body"]
     Message => ["metadata", "body"]
   }
-  let generators = object(
-    m.get("generators").unwrap_or(Json::empty_object()),
-    cats,
-    "/generators",
-  )
+  let generators = object(Json(active_generators(m, "")), cats, "/generators")
   let budget = Ref(1000000)
   for cat, raw in generators {
     let base = "/generators/" + cat

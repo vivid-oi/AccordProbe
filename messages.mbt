@@ -43,23 +43,16 @@ pub async fn verify_messages(
       ],
       base,
     )
+    drop_null(m, ["providerStates", "metadata", "metaData", "matchingRules"])
     let name = required_string(m, "description", base)
     guard !name.is_empty() else { raise Invalid(base + "/description: empty") }
-    guard m.get("providerStates").unwrap_or([]) is Array(states) &&
-      states.length() <= 16 else {
-      raise Invalid(base + "/providerStates: expected up to 16 states")
-    }
-    for j, v in states {
-      let p = base + "/providerStates/\{j}"
-      let state = object(v, ["name", "params"], p)
-      guard !required_string(state, "name", p).is_empty() else {
-        raise Invalid(p + "/name: empty")
-      }
-      ignore(fields_of(state, "params", p))
-    }
+    let states = provider_states(m, base)
     m.remove("description")
     m.remove("providerStates")
-    let expected = if m.contains("generators") {
+    let expected = if active_generators(m, base).is_empty() {
+      m.remove("generators")
+      Json(m)
+    } else {
       guard generation is Some(g) else {
         raise Invalid(base + "/generators: supply a generation stream")
       }
@@ -68,8 +61,6 @@ pub async fn verify_messages(
         state: with_state_params(states, g.state),
       }
       parse_json(current.generate(Message, Json(m).stringify()))
-    } else {
-      Json(m)
     }
     ignore(compare_parts(Message, expected, Json::empty_object())) catch {
       Invalid(reason) => raise Invalid(base + reason)

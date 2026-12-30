@@ -328,7 +328,9 @@ These limits apply to `compile`, `Session` and the strict positional CLI. The
   alone does not execute hooks or prove provider behavior. All unknown semantic
   fields reject input. Metadata is retained as opaque JSON under the same budgets.
   Contracts downloaded from a Pact Broker load unchanged: `_id`, `_links` and
-  `createdAt` are ignored, and so are empty rule categories such as `"status": {}`.
+  `createdAt` are ignored, and so are empty rule or generator categories such as
+  `"status": {}`. `--http`, `--messages` and `prepare_exchange` treat an optional
+  field recorded as `null`, such as `"params": null`, as absent.
 - One description may cover several interactions when their provider states or
   state parameters differ. Repeating both is an error. JSON reports list the
   state names of each interaction in `provider_states`. JUnit adds them to a

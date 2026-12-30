@@ -74,6 +74,7 @@ fn provider_states(
   for i, state in states {
     let p = base + "/providerStates/\{i}"
     let info = object(state, ["name", "params"], p)
+    drop_null(info, ["params"])
     guard !required_string(info, "name", p).is_empty() else {
       raise Invalid(p + "/name: empty")
     }
@@ -155,6 +156,7 @@ pub async fn verify_provider(
       ["description", "providerStates", "request", "response"],
       base,
     )
+    drop_null(m, ["providerStates"])
     let name = case_name(m, seen, base)
     let states = provider_states(m, base)
     if !states.is_empty() && hook is None {
